@@ -161,6 +161,12 @@ body{background:radial-gradient(90% 60% at 50% -10%,#2b3274 0,#0c1030 45%,#03050
 .kal{font-size:clamp(12px,1vw,16px)}
 .card.haskaos .q{font-size:clamp(24px,3.4vw,58px);margin:1vh auto 1.5vh}
 .kares{font-weight:800;color:#f4c95d;min-height:1em}
+.smd{font-size:clamp(18px,1.8vw,30px);font-weight:700;color:#fff;max-width:900px;margin:2vh auto 1vh}
+.smrow{justify-content:center;margin-top:1vh}
+.smrow .kal{font-size:clamp(13px,1.1vw,18px);text-align:left}
+.smrow button,.smnext{min-height:clamp(48px,6vh,72px);font-size:clamp(17px,1.6vw,26px);padding:0 24px}
+.smnext{margin-top:2vh}
+#spX .kares{font-size:clamp(18px,1.8vw,30px)}
 .splash.smell .sp-t{font-size:clamp(56px,11vw,190px)}
 .splash.smell{background:radial-gradient(circle at 50% 40%,#8a2a1e 0,#3a1240 40%,#03050f 100%)}
 .splash.win{background:radial-gradient(circle at 50% 40%,#6b5a1e 0,#2b3274 40%,#03050f 100%)}
@@ -224,7 +230,7 @@ body{background:radial-gradient(90% 60% at 50% -10%,#2b3274 0,#0c1030 45%,#03050
   </section>
 </main>
 
-<div class="splash" id="splash" aria-live="assertive"><div class="sp-in"><div class="sp-t" id="spT"></div><div class="sp-emo" id="spEmo"></div><div class="sp-s" id="spS"></div><div class="sp-h">Trykk for å fortsette</div></div></div>
+<div class="splash" id="splash" aria-live="assertive"><div class="sp-in"><div class="sp-t" id="spT"></div><div class="sp-emo" id="spEmo"></div><div class="sp-s" id="spS"></div><div id="spX"></div><div class="sp-h" id="spH">Trykk for å fortsette</div></div></div>
 <div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="mq">
   <div class="card">
     <button class="x" id="mx" aria-label="Lukk uten å telle">×</button>
@@ -335,21 +341,31 @@ function renderTeams(){
 }
 function render(){renderBoard();renderTeams();save()}
 
-let splashNext=null;const splashSeen=new Set();
+let splashNext=null,splashLock=false;const splashSeen=new Set(),smellDone={};
 function splash(kind,next,sub){const el=$("splash");
   const T={gift:["RAKETT","🚀🎆","Dobbel poengsum på dette spørsmålet!"],skal:["SKÅL","🥂🍾","Godt nytt år – alle hever glasset!"],kaos:["NYTTÅRS-SMELL","💥🎆",""],win:["GODT NYTT ÅR","🏆🎆",""]}[kind];
-  el.className="splash on "+(kind==="kaos"?"smell":kind);$("spT").textContent=T[0];$("spEmo").textContent=T[1];$("spS").textContent=sub||T[2];splashNext=next}
+  el.className="splash on "+(kind==="kaos"?"smell":kind);$("spX").innerHTML="";$("spH").hidden=false;splashLock=false;$("spT").textContent=T[0];$("spEmo").textContent=T[1];$("spS").textContent=sub||T[2];splashNext=next}
 function endSplash(){if(!splashNext)return;const n=splashNext;splashNext=null;$("splash").className="splash";n()}
 function openQ(k){const sk=(game.skal||[]).includes(k),db=(game.dbl||[]).includes(k),ka=KAOS.find(x=>x.id===(game.kaos||{})[k]);
-  if((sk||db||ka)&&!splashSeen.has(k)){splashSeen.add(k);if(ka)splash("kaos",()=>showQ(k),ka.t);else splash(db?"gift":"skal",()=>showQ(k))}else showQ(k)}
+  if((sk||db||ka)&&!splashSeen.has(k)){splashSeen.add(k);if(ka){splash("kaos",()=>showQ(k),ka.t);smellSetup(k,ka)}else splash(db?"gift":"skal",()=>showQ(k))}else showQ(k)}
 function teamOpts(){return game.teams.map((t,i)=>`<option value="${i}">${esc(t.name)}</option>`).join("")}
-function kaosHTML(ka){const sel=(id,lab)=>`<label class="kal">${lab}<select id="${id}">${teamOpts()}</select></label>`;
-  let a="";
-  if(ka.act==="swap")a=sel("ka1","Laget som trakk")+sel("ka2","bytter poeng med")+`<button class="gold" data-kago>Bytt poeng</button>`;
-  if(ka.act==="give")a=sel("ka1","Laget som trakk")+sel("ka2","gir 300 til")+`<button class="gold" data-kago>Gi 300</button>`;
-  if(ka.act==="steal")a=sel("ka1","Laget som svarte riktig")+sel("ka2","stjeler 200 fra")+`<button class="gold" data-kago>Stjel 200</button>`;
-  if(ka.act==="robin")a=`<button class="gold" data-kago>Ledende lag gir 300 til laget som ligger sist</button>`;
-  return `<div class="kaos"><b>Nyttårs-smell: ${esc(ka.t)}</b><span>${esc(ka.d)}</span>${a?`<div class="karow">${a}</div><span class="kares" id="kares"></span>`:""}</div>`}
+function kaosHTML(ka,k){const done=smellDone[k];
+  return `<div class="kaos"><b>Nyttårs-smell: ${esc(ka.t)}</b><span>${esc(done||ka.d)}</span></div>`}
+function smellSetup(k,ka){const X=$("spX");
+  if(!ka.act){X.innerHTML=`<p class="smd">${esc(ka.d)}</p>`;return}
+  const sel=(id,lab)=>`<label class="kal">${lab}<select id="${id}">${teamOpts()}</select></label>`;
+  const verb=ka.act==="swap"?["Laget som trakk kortet","bytter poeng med","Bytt poeng"]:["Laget som trakk kortet","gir 300 poeng til","Gi 300 poeng"];
+  X.innerHTML=`<p class="smd">${esc(ka.d)}</p><div class="karow smrow">${sel("ka1",verb[0])}${sel("ka2",verb[1])}<button class="gold" id="smGo">${verb[2]}</button></div><p class="kares" id="kares"></p><button class="gold smnext" id="smNext" hidden>Videre til spørsmålet →</button>`;
+  $("ka2").selectedIndex=Math.min(1,game.teams.length-1);
+  splashLock=true;$("spH").hidden=true;
+  $("smGo").onclick=e=>{e.stopPropagation();const T=game.teams,a=+$("ka1").value,c=+$("ka2").value;
+    if(a===c){$("kares").textContent="Velg to forskjellige lag.";return}
+    let msg="";
+    if(ka.act==="swap"){const x=T[a].score;T[a].score=T[c].score;T[c].score=x;msg=`${T[a].name} og ${T[c].name} byttet poeng.`}
+    if(ka.act==="give"){T[a].score-=300;T[c].score+=300;msg=`${T[a].name} ga 300 poeng til ${T[c].name}.`}
+    smellDone[k]=msg;$("kares").textContent=msg;$("smGo").disabled=true;$("ka1").disabled=true;$("ka2").disabled=true;
+    renderTeams();save();$("smNext").hidden=false;$("smNext").focus()};
+  $("smNext").onclick=e=>{e.stopPropagation();splashLock=false;endSplash()}}
 function showSecret(){if(cur&&cur.kaos==="secret")$("mmeta").textContent=cur.cat+" · "+cur.val+" poeng (hemmelig verdi)"}
 function showQ(k){
   const [ci,qi]=k.split("-").map(Number),c=data.cats[ci],q=c.qs[qi];
@@ -357,7 +373,7 @@ function showQ(k){
   const dbl=(game.dbl||[]).includes(k);let val=q.v*(dbl?2:1);
   if(ka&&ka.id==="secret")val=100*(1+Math.floor(Math.random()*10));
   cur={k,val,kaos:ka?ka.id:null,cat:c.name};
-  $("mdbl").innerHTML=dbl?`<span class="dbl">Rakett: dobbel pott!</span>`:ka?kaosHTML(ka):"";$("mdbl").closest(".card").classList.toggle("haskaos",!!ka);
+  $("mdbl").innerHTML=dbl?`<span class="dbl">Rakett: dobbel pott!</span>`:ka?kaosHTML(ka,k):"";$("mdbl").closest(".card").classList.toggle("haskaos",!!ka);
   $("mmeta").textContent=c.name+" · "+(cur.kaos==="secret"?"???":val)+" poeng";
   $("mq").textContent=q.q;
   const tid=trackId(q.link);sp.hide();$("mps").textContent="";
@@ -372,16 +388,6 @@ function showQ(k){
   stopT();$("mt").textContent=String(numSec(q.cd,10));$("mt").classList.remove("low");
   $("mgive").disabled=false;$("mgive").textContent="Gi opp";$("ov").classList.add("on");$("mreveal").focus();
 }
-$("mdbl").addEventListener("click",e=>{const b=e.target.closest("[data-kago]");if(!b||!cur||!cur.kaos)return;
-  const T=game.teams,res=$("kares");let msg="";
-  if(cur.kaos==="robin"){if(T.length<2)return;const srt=[...T].sort((a,b)=>b.score-a.score),hi=srt[0],lo=srt[srt.length-1];
-    if(hi===lo||hi.score===lo.score){res.textContent="Alle står likt – ingen endring.";return}
-    hi.score-=300;lo.score+=300;msg=`${hi.name} ga 300 poeng til ${lo.name}.`}
-  else{const a=+$("ka1").value,c=+$("ka2").value;if(a===c){res.textContent="Velg to forskjellige lag.";return}
-    if(cur.kaos==="swap"){const x=T[a].score;T[a].score=T[c].score;T[c].score=x;msg=`${T[a].name} og ${T[c].name} byttet poeng.`}
-    if(cur.kaos==="give"){T[a].score-=300;T[c].score+=300;msg=`${T[a].name} ga 300 poeng til ${T[c].name}.`}
-    if(cur.kaos==="steal"){T[c].score-=200;T[a].score+=200;msg=`${T[a].name} stjal 200 poeng fra ${T[c].name}.`}}
-  b.disabled=true;res.textContent=msg;renderTeams();save()});
 function closeQ(mark){stopT();sp.stop();if(cur&&(mark||cur.scored)){game.used[cur.k]=1}cur=null;$("ov").classList.remove("on");render()}
 function stopT(){clearInterval(tInt);tInt=null}
 const cdLen=()=>numSec(cur&&cur.q&&cur.q.cd,10);
@@ -422,8 +428,8 @@ $("mreveal").onclick=reveal;$("mplay").onclick=()=>{if(cur&&cur.clip)sp.play(cur
 $("mnone").onclick=()=>closeQ(true);
 $("mgive").onclick=()=>{if(!cur)return;cur.scored=true;showSecret();if($("ma").hidden){$("ma").hidden=false;$("mreveal").textContent="Skjul svar";syncImg();stopT();if(cur.clip)sp.playOn(cur.clip)}$("mgive").disabled=true;$("mgive").textContent="Ingen fikk det";};$("mx").onclick=()=>closeQ(false);
 $("ov").addEventListener("click",e=>{if(e.target.id==="ov")closeQ(false)});
-document.addEventListener("keydown",e=>{if(splashNext){if([" ","Enter","Escape"].includes(e.key)){e.preventDefault();endSplash()}return}});
-$("splash").onclick=endSplash;
+document.addEventListener("keydown",e=>{if(splashNext){if(splashLock)return;if([" ","Enter","Escape"].includes(e.key)){e.preventDefault();endSplash()}return}});
+$("splash").onclick=e=>{if(splashLock||e.target.closest("#spX select,#spX button"))return;endSplash()};
 document.addEventListener("keydown",e=>{if(!$("ov").classList.contains("on"))return;
   if(e.key==="Escape")closeQ(false);
   else if(e.key===" "&&e.target.tagName!=="BUTTON"){e.preventDefault();reveal()}});
