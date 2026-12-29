@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nyttårs-Jeopardy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: festlig gameshow-kveld, høyt og tydelig på en TV på tvers av rommet
+   IDEA: et TV-quizbrett møter en forsterkerfront – lysende tavler, VU-søyler
+   PICTURE: selve brettet, 6×5 lysende ruter, er bildet
+   COLOUR and TYPE: dyp studioblå, gull for verdier, rød "on air"-aksent; Anton for tall, Archivo for tekst
+   LAYOUT: smal topplinje, brettet fyller skjermen, lagene som en scorelinje under */
+:root{color-scheme:dark;--bg:#070b1f;--board:#161c42;--tile:#f4f6fb;--tile2:#a9b2c6;--gold:#f4c95d;--red:#ff3b4e;--ink:#f4f1ff;--mute:#c9cfe0;--line:rgba(255,255,255,.14)}
+:root[data-theme=light]{color-scheme:dark}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(120% 80% at 50% -10%,#2b3274 0,var(--bg) 60%) fixed,var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;background:rgba(255,255,255,.1);font-weight:600}
+button:hover{background:rgba(255,255,255,.18)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.gold{background:var(--gold);color:#1a1400}.gold:hover{background:#ffd866}
+.red{background:var(--red);color:#fff}.red:hover{background:#ff5d6d}
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:16px max(3vw,14px) 10px}
+h1{font:400 clamp(30px,4.4vw,52px)/1.05 Anton,Impact,sans-serif;margin:0;letter-spacing:.01em;display:flex;align-items:flex-end;gap:14px}
+.tree{width:.85em;height:1em;flex:none}
+.snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+header,main{position:relative;z-index:1}
+.qimg{display:block;max-width:100%;max-height:52vh;margin:0 auto 2vh;border:8px solid #fff;border-radius:6px;box-shadow:0 14px 40px rgba(0,0,0,.45);transform:rotate(-1.5deg)}
+.qimg[hidden],.ctrl[hidden]{display:none}
+.splash{position:fixed;inset:0;z-index:30;display:none;place-items:center;text-align:center;cursor:pointer;padding:4vh 4vw;background:radial-gradient(circle at 50% 42%,#ffd75e 0,#e7a91d 28%,#a9b2c6 72%,#6e0a18 100%)}
+.splash.gift{background:radial-gradient(circle at 50% 42%,#3fbf7f 0,#1f7a4c 32%,#070b1f 75%,#03050f 100%)}
+.splash.on{display:grid}
+.sp-t{font:400 clamp(90px,19vw,320px)/.9 Anton,Impact,sans-serif;color:#fff;text-shadow:0 10px 0 rgba(0,0,0,.3);letter-spacing:.02em}
+.splash.gift .sp-t{color:#f4c95d}
+.sp-emo{font-size:clamp(70px,11vw,180px);line-height:1.1;margin-top:1vh}
+.sp-s{font-weight:800;font-size:clamp(22px,3vw,50px);color:#fff;margin-top:2vh;text-shadow:0 3px 0 rgba(0,0,0,.25)}
+.sp-h{margin-top:4vh;color:rgba(255,255,255,.75);font-size:clamp(14px,1.4vw,22px)}
+.splash.on .sp-in{animation:pop .7s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes pop{from{transform:scale(.3) rotate(-8deg);opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.splash.on .sp-in{animation:none}}
+#mplayrow{align-items:center}
+.jclock{width:clamp(110px,10vw,180px);aspect-ratio:1;filter:drop-shadow(0 6px 14px rgba(0,0,0,.35))}.jclock svg{width:100%;height:100%;display:block}
+.jclock.done #jnum{fill:#c8202f}
+.card.hasimg .q{font-size:clamp(24px,3.4vw,58px);margin:1vh auto 2vh}
+.card.hasimg .qimg{max-height:50vh}
+@media(min-width:1000px){
+ .card.hasimg{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);grid-auto-rows:min-content;align-content:center;column-gap:3vw}
+ .card.hasimg>*{grid-column:2}
+ .card.hasimg .qimg{grid-column:1;grid-row:1/span 12;align-self:center;justify-self:center;max-height:88vh;max-width:100%;margin:0}
+ .card.hasimg .q{font-size:clamp(24px,2.8vw,52px);margin:1vh 0 2vh}
+ .card.hasimg .pts{grid-template-columns:1fr;gap:10px}
+ .card.hasimg .pt{display:flex;align-items:center;gap:12px}.card.hasimg .pt b{margin:0;flex:0 1 auto;max-width:35%}.card.hasimg .pt button{white-space:nowrap;padding:0 14px}.card.hasimg .pt .row{flex:1}
+}
+.flds{display:grid;grid-template-columns:1fr 1fr;gap:6px}.flds label{display:grid;gap:2px;font-size:12px;font-weight:700;color:var(--gold)}.flds input{font-weight:400;color:var(--ink)}
+.lk{font-size:13px;margin-top:-2px}
+.filebox{margin-top:18px;background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;max-width:900px}.filebox>div{flex:1 1 320px}.filebox b{display:block;font-size:17px}
+.imgrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.imgrow img{width:64px;height:64px;object-fit:cover;border-radius:6px;border:2px solid #fff}
+.filebtn{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border-radius:10px;background:rgba(255,255,255,.12);font-weight:600;font-size:14px;cursor:pointer}
+.filebtn:focus-within{outline:3px solid var(--gold)}
+.eq{display:flex;gap:4px;align-items:flex-end;height:.8em}
+.eq i{width:7px;background:linear-gradient(var(--red),var(--gold));border-radius:2px;animation:eq 1s ease-in-out infinite alternate}
+.eq i:nth-child(2){animation-delay:-.3s}.eq i:nth-child(3){animation-delay:-.6s}.eq i:nth-child(4){animation-delay:-.15s}.eq i:nth-child(5){animation-delay:-.45s}
+@keyframes eq{from{height:20%}to{height:100%}}
+@media(prefers-reduced-motion:reduce){.eq i{animation:none;height:70%}}
+.tools{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+main{padding:0 max(3vw,14px) 20px}
+.scroll{overflow-x:auto}
+.board{display:grid;grid-template-columns:repeat(var(--n,6),minmax(130px,1fr));gap:8px;background:#03050f;padding:8px;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.5),inset 0 0 0 2px #c7ccd8}
+.cat{background:var(--board);border-radius:8px;min-height:84px;display:grid;place-items:center;text-align:center;padding:10px;font-weight:800;font-size:clamp(14px,1.4vw,19px);line-height:1.15;text-transform:uppercase;text-wrap:balance;border-bottom:3px solid var(--gold)}
+.tile{min-height:clamp(70px,11vh,110px);border-radius:8px;background:linear-gradient(180deg,var(--tile),var(--tile2));font:400 clamp(28px,3.4vw,48px)/1 Anton,Impact,sans-serif;color:var(--gold);text-shadow:0 3px 0 rgba(0,0,12,.7);box-shadow:inset 0 1px 0 rgba(255,255,255,.2);transition:transform .12s}
+.tile:hover{transform:scale(1.03);background:linear-gradient(180deg,#ffffff,var(--tile))}
+.tile.used{visibility:hidden}
+.teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:16px}
+.team{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:6px}
+.team.lead{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.team input{background:transparent;border:0;border-bottom:1px dashed var(--line);font-weight:800;font-size:17px;padding:4px 0;width:100%}
+.score{font:400 40px/1 Anton,Impact,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.score.neg{color:var(--red)}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.row button{min-height:36px;padding:0 10px;font-size:14px}
+.addteam{border:2px dashed var(--line);background:transparent;border-radius:14px;min-height:110px;color:var(--mute)}
+.hint{color:var(--mute);font-size:14px;margin:12px 0 0}
+/* modal */
+.ov{position:fixed;inset:0;background:rgba(2,3,12,.88);display:none;place-items:center;padding:16px;z-index:10;backdrop-filter:blur(4px)}
+.ov.on{display:grid}
+.card{width:min(980px,100%);max-height:96vh;overflow:auto;background:linear-gradient(180deg,#1d2352,#0a0d26);border-radius:20px;padding:clamp(18px,3vw,40px);box-shadow:0 30px 80px rgba(0,0,0,.6),inset 0 0 0 2px rgba(255,255,255,.12);text-align:center;position:relative}
+.meta{color:#fff;text-shadow:0 2px 0 rgba(0,0,12,.5);font-weight:800;text-transform:uppercase;letter-spacing:.02em}
+.dbl{display:inline-block;background:var(--red);color:#fff;font:400 28px/1 Anton,sans-serif;padding:8px 18px;border-radius:8px;margin-bottom:10px;transform:rotate(-2deg)}
+.q{text-shadow:0 3px 0 rgba(0,0,20,.5);font-weight:800;font-size:clamp(24px,3.6vw,44px);line-height:1.15;margin:18px 0;text-wrap:balance}
+.a{text-shadow:0 3px 0 rgba(0,0,12,.6);font:400 clamp(28px,4vw,50px)/1.1 Anton,Impact,sans-serif;color:var(--gold);margin:6px 0 18px;text-wrap:balance}
+.a[hidden]{display:none}
+.link{color:var(--gold);font-weight:700;font-size:18px}
+.ctrl{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:14px 0}
+.timer{font:400 34px/1 Anton,sans-serif;min-width:70px;display:inline-grid;place-items:center;font-variant-numeric:tabular-nums}
+.timer.low{color:var(--red)}
+.pts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:18px;text-align:left}
+.pt{background:rgba(0,0,0,.22);border-radius:12px;padding:10px 12px}
+.pt b{display:block;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pt .row button{flex:1}
+.ok{background:#1fa463;color:#fff}.ok:hover{background:#27c176}
+.sp{position:fixed;left:-9999px;top:0;width:320px;height:80px;opacity:0;pointer-events:none}
+.sp.show{position:static;opacity:1;pointer-events:auto;width:100%;max-width:560px;margin:12px auto 0}
+.ps{color:var(--mute);font-size:15px;align-self:center}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.spbox{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px;display:grid;gap:10px;max-width:760px}
+.spbox h2{margin:0;font-size:20px}.spbox label{display:grid;gap:4px;font-weight:700;font-size:14px}.spbox .row input{flex:1}
+.pill{align-self:center;font-size:14px;font-weight:700;padding:8px 12px;border-radius:99px;background:rgba(255,255,255,.08);color:var(--mute);white-space:nowrap}.pill.on{background:#1fa463;color:#fff}
+.x{position:absolute;top:10px;right:10px;width:44px;padding:0;font-size:22px}
+/* editor */
+.ed{display:none}.ed.on{display:block}
+.edcats{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.edcat{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:14px;padding:12px}
+.edcat>input{font-weight:800;text-transform:uppercase}
+.edq{border-top:1px solid var(--line);padding-top:8px;margin-top:8px;display:grid;gap:5px}
+.edq label{font-size:13px;color:var(--gold);font-weight:700}
+.ed input,.ed textarea,.ed select{width:100%;background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:16px}
+.ed textarea{min-height:44px;resize:vertical}
+.json{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace!important}
+.win{text-align:center;padding:24px;margin-top:16px;border-radius:16px;background:linear-gradient(90deg,#8e97ad,#f4c95d);font-weight:800;font-size:clamp(20px,3vw,32px)}
+.win[hidden]{display:none}
+@media(max-width:600px){header{gap:10px}.tools{margin-left:0}.tools button{flex:1 1 auto}}
+
+/* stor TV-visning */
+.ov{padding:2vh 2vw}
+.card{width:100%;max-width:none;min-height:96vh;max-height:96vh;display:flex;flex-direction:column;justify-content:safe center;padding:clamp(20px,4vw,70px)}
+.meta{font-size:clamp(16px,1.8vw,30px)}
+.dbl{font-size:clamp(28px,3vw,52px);padding:10px 26px}
+.q{font-size:clamp(30px,5vw,88px);line-height:1.1;margin:2vh auto 3vh;max-width:24ch}
+.a{font-size:clamp(34px,5.6vw,96px);margin:1vh 0 3vh}
+.card button{min-height:clamp(48px,6vh,80px);font-size:clamp(16px,1.6vw,28px);padding:0 clamp(16px,1.6vw,32px);border-radius:14px}
+.card .timer{font-size:clamp(34px,3.6vw,64px);min-width:2ch}
+.ps{font-size:clamp(15px,1.4vw,24px)}
+.pts{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:clamp(10px,1.2vw,20px);margin-top:2vh}
+.pt{padding:clamp(10px,1.2vw,20px)}
+.pt b{font-size:clamp(17px,1.7vw,30px);margin-bottom:10px}
+.x{width:clamp(44px,4vw,64px)!important;padding:0!important;font-size:clamp(22px,2vw,36px)!important;top:16px;right:16px}
+
+/* nyttår: midnatt, sølv, glitter */
+.rocket{width:.8em;height:1em;flex:none;filter:drop-shadow(0 0 8px rgba(255,255,255,.35))}
+.yr{font:400 clamp(44px,6.6vw,92px)/.85 Anton,Impact,sans-serif;margin-left:6px;background:linear-gradient(100deg,#7d869c 0%,#ffffff 22%,#b9c1d3 40%,#ffffff 55%,#f4c95d 70%,#8e97ad 100%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 6s linear infinite;filter:drop-shadow(0 4px 0 rgba(0,0,0,.35))}
+@keyframes shine{from{background-position:0 0}to{background-position:220% 0}}
+@media(prefers-reduced-motion:reduce){.yr{animation:none}}
+body{background:radial-gradient(90% 60% at 50% -10%,#2b3274 0,#0c1030 45%,#03050f 100%) fixed,#03050f}
+.board{background:#03050f;box-shadow:0 20px 60px rgba(0,0,0,.6),inset 0 0 0 2px #8e97ad}
+.cat{background:linear-gradient(180deg,#1d2352,#0e1232);border-bottom:3px solid #c7ccd8;color:#f4f6fb}
+.tile{background:linear-gradient(160deg,#ffffff 0%,#d9dee9 35%,#a9b2c6 60%,#eef1f7 100%);color:#121736;text-shadow:0 1px 0 rgba(255,255,255,.7);box-shadow:inset 0 1px 0 #fff,inset 0 -3px 0 rgba(0,0,0,.18)}
+.tile:hover{background:linear-gradient(160deg,#fff 0%,#eef1f7 40%,#c7ccd8 70%,#fff 100%)}
+.splash{background:radial-gradient(circle at 50% 40%,#3a4190 0,#161c42 40%,#03050f 100%)}
+.splash.gift{background:radial-gradient(circle at 50% 40%,#6b5a1e 0,#2b2a54 38%,#03050f 100%)}
+.sp-t,.splash.gift .sp-t{padding-top:.32em;line-height:1;background:linear-gradient(100deg,#8e97ad,#fff 30%,#c7ccd8 50%,#fff 70%,#f4c95d);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 8px 0 rgba(0,0,0,.35))}
+.dbl{background:linear-gradient(90deg,#c7ccd8,#fff,#c7ccd8);color:#121736}
+</style>
+</head>
+<body>
+<canvas class="snow" id="snow" aria-hidden="true"></canvas>
+<header>
+  <h1><svg class="rocket" viewBox="0 0 40 48" aria-hidden="true"><path d="M20 2c7 6 9 15 7 26H13C11 17 13 8 20 2z" fill="#e9edf5"/><path d="M20 2c7 6 9 15 7 26h-7z" fill="#a9b2c6"/><circle cx="20" cy="15" r="3.6" fill="#161c42" stroke="#f4c95d" stroke-width="1.6"/><path d="M13 22l-6 8 6-1zM27 22l6 8-6-1z" fill="#c8202f"/><path d="M15 28h10l-2 6h-6z" fill="#8e97ad"/><path d="M17 34h6l-3 12z" fill="#f4c95d"/><path d="M18.5 34h3l-1.5 7z" fill="#fff"/></svg>Nyttårs-Jeopardy<span class="yr" aria-label="2027">2027</span></h1>
+  <div class="tools"><span id="spPill" class="pill">Spotify ikke tilkoblet</span>
+    <button id="editBtn">Rediger spørsmål</button>
+    <button id="newBtn" class="red">Nytt spill</button>
+  </div>
+</header>
+
+<main>
+  <section id="play">
+    <div class="scroll"><div class="board" id="board"></div></div>
+    <div class="win" id="win" hidden></div>
+    <div class="teams" id="teams"></div>
+    <p class="hint">Trykk på en rute. Mellomrom viser svaret, Esc lukker. To skjulte ruter er raketter med dobbel pott, og tre skjulte ruter gir en skål. Koble til Spotify under «Rediger spørsmål» før dere starter. Klikk på et lagnavn for å endre det.</p>
+  </section>
+
+  <section class="ed" id="ed">
+    <div class="ctrl" style="justify-content:flex-start">
+      <button id="edDone" class="gold">Ferdig – tilbake til spillet</button><span id="saveMsg" class="ps" style="align-self:center"></span>
+      <button id="addCat">Legg til kategori</button>
+      <button id="resetData">Gjenopprett eksempelspørsmål</button>
+    </div>
+    <div class="spbox">
+      <h2>Spotify</h2>
+      <p class="hint" style="margin:0">Krever Spotify Premium og en app fra developer.spotify.com. Lim inn appens Client ID, og legg inn adressen under som Redirect URI i appen.</p>
+      <label>Client ID<input id="spCid" autocomplete="off" spellcheck="false"></label>
+      <label>Redirect URI<div class="row"><input id="spRedir" readonly><button id="spCopy">Kopier</button></div></label>
+      <div class="row"><button id="spLogin" class="gold">Koble til Spotify</button><button id="spOut">Koble fra</button><span id="spStatus" class="ps"></span></div>
+    </div>
+    <div class="edcats" id="edcats"></div>
+    <div class="filebox">
+      <div><b>Lagre hele spillet som fil</b>Spørsmål, svar, tider, Spotify-lenker og bilder i én fil. Last den opp på arkivsiden «Mine Jeopardy-spill», så er den trygt lagret.</div>
+      <button id="dlFile" class="gold">Last ned fil</button>
+      <label class="filebtn">Last inn fra fil<input type="file" id="upFile" accept=".json,application/json" hidden></label>
+      <span id="fileMsg" class="ps"></span>
+    </div>
+    <details style="margin-top:16px">
+      <summary style="cursor:pointer;font-weight:700">Sikkerhetskopi (kopier / lim inn)</summary>
+      <p class="hint">Kopier teksten og lagre den et sted, eller lim inn en tidligere kopi og trykk «Last inn».</p>
+      <textarea class="json" id="json"></textarea>
+      <div class="ctrl" style="justify-content:flex-start"><button id="copyJson">Kopier</button><button id="loadJson">Last inn</button><span id="jsonMsg" class="hint" style="margin:0;align-self:center"></span></div>
+    </details>
+  </section>
+</main>
+
+<div class="splash" id="splash" aria-live="assertive"><div class="sp-in"><div class="sp-t" id="spT"></div><div class="sp-emo" id="spEmo"></div><div class="sp-s" id="spS"></div><div class="sp-h">Trykk for å fortsette</div></div></div>
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="mq">
+  <div class="card">
+    <button class="x" id="mx" aria-label="Lukk uten å telle">×</button>
+    <div id="mdbl"></div>
+    <div class="meta" id="mmeta"></div>
+    <div class="q" id="mq"></div>
+    <img id="mimg" class="qimg" alt="Bilde til spørsmålet" hidden>
+    <div id="mlink"></div>
+    <div class="ctrl" id="mplayrow" hidden><div class="jclock" id="jclock" aria-label="Tid igjen av sangen"><svg viewBox="0 0 120 120" aria-hidden="true">
+      <circle cx="60" cy="62" r="50" fill="#f4f6fb" stroke="#c7ccd8" stroke-width="5"/>
+      <circle cx="60" cy="62" r="42" fill="none" stroke="#dfe3ec" stroke-width="7"/>
+      <circle id="jring" cx="60" cy="62" r="42" fill="none" stroke="#f4c95d" stroke-width="7" stroke-linecap="round" transform="rotate(-90 60 62)" stroke-dasharray="263.9" stroke-dashoffset="0"/>
+      <path d="M60 0l3.2 7.6 8.2.6-6.3 5.3 2 8-7.1-4.4-7.1 4.4 2-8-6.3-5.3 8.2-.6z" fill="#f4c95d" stroke="#fff" stroke-width="1"/>
+      <text id="jnum" x="60" y="74" text-anchor="middle" font-family="Anton,Impact,sans-serif" font-size="34" fill="#121736">20</text>
+    </svg></div><button id="mplay" class="red">▶ Spill klipp</button><span class="ps" id="mps"></span></div>
+    <div class="ctrl">
+      <button id="mtimer"><span class="timer" id="mt">10</span>&nbsp;Start nedtelling</button>
+      <button id="mreveal" class="gold">Vis svar</button>
+    </div>
+    <div class="a" id="ma" hidden></div>
+    <div class="pts" id="mpts"></div>
+    <div class="ctrl"><button id="mgive" class="red">Gi opp</button><button id="mnone">Lukk ruten</button></div>
+  </div>
+</div>
+
+<script>
+{
+const SAMPLE={cats:[
+ {name:"Drikke",qs:[
+  ["Hvilket ord er det eneste som ropes i instrumentallåten «Tequila» av The Champs fra 1958?","«Tequila!»"],
+  ["Hvilket band hadde en stor hit med «Red Red Wine» i 1983?","UB40"],
+  ["Hvilket britisk band ga ut «Champagne Supernova» i 1995?","Oasis"],
+  ["Hvem ga ut «Escape (The Piña Colada Song)» i 1979?","Rupert Holmes"],
+  ["Hvilken rapper ga ut «Gin and Juice» i 1994?","Snoop Dogg (den gang Snoop Doggy Dogg)"]]},
+ {name:"Reklame",qs:[
+  ["Hvilke fire ord synges på slutten av Freias reklamer for melkesjokolade?","«Et lite stykke Norge»"],
+  ["Hvilken brus brukte låten «I'd Like to Teach the World to Sing» i en kjent reklame fra 1971?","Coca-Cola"],
+  ["Feist fikk en verdenshit med «1234» i 2007 etter at den ble brukt i reklame for hvilket produkt?","iPod nano (Apple)"],
+  ["Hvilken Motown-klassiker ble brukt i Levi's berømte vaskeri-reklame fra 1985?","«I Heard It Through the Grapevine» – Marvin Gaye"],
+  ["Hvilken låt ble en hit i 1999 etter en Levi's-reklame med den gule dukken Flat Eric?","«Flat Beat» – Mr. Oizo"]]},
+ {name:"Norske Hits",qs:[
+  ["Hvilket norsk band ga ut «Take On Me» i 1985?","a-ha"],
+  ["Hvilken norsk komikerduo laget verdenshiten «The Fox (What Does the Fox Say?)» i 2013?","Ylvis"],
+  ["Hvilken norsk DJ og produsent står bak «Faded» fra 2015?","Alan Walker"],
+  ["Hvilken norsk produsent fikk gjennombrudd med «Firestone» i 2014 og spilte på avslutningen av OL i Rio 2016?","Kygo"],
+  ["Hvilken norsk artist fra Ålesund slo gjennom med «Don't Kill My Vibe» i 2017?","Sigrid"]]},
+ {name:"Fullfør teksten",qs:[
+  ["Fullfør teksten! (Lim inn Spotify-lenke under «Rediger spørsmål», og velg start og lengde så klippet stopper rett før linja.)",""],
+  ["Fullfør teksten! (Lim inn Spotify-lenke under «Rediger spørsmål», og velg start og lengde så klippet stopper rett før linja.)",""],
+  ["Fullfør teksten! (Lim inn Spotify-lenke under «Rediger spørsmål», og velg start og lengde så klippet stopper rett før linja.)",""],
+  ["Fullfør teksten! (Lim inn Spotify-lenke under «Rediger spørsmål», og velg start og lengde så klippet stopper rett før linja.)",""],
+  ["Fullfør teksten! (Lim inn Spotify-lenke under «Rediger spørsmål», og velg start og lengde så klippet stopper rett før linja.)",""]]},
+ {name:"HVEM I ROMMET?",qs:[
+  ["Hvem i rommet sa dette? «Skriv inn sitatet under Rediger spørsmål»",""],
+  ["Hvem i rommet sa dette? «Skriv inn sitatet under Rediger spørsmål»",""],
+  ["Hvem i rommet sa dette? «Skriv inn sitatet under Rediger spørsmål»",""],
+  ["Hvem i rommet er dette? (Last opp et bilde under Rediger spørsmål)",""],
+  ["Hvem i rommet er dette? (Last opp et bilde under Rediger spørsmål)",""]]}
+]};
+const VALS=[100,200,300,400,500];
+const fromSample=()=>({cats:SAMPLE.cats.map(c=>({name:c.name,qs:c.qs.map(([q,a],i)=>({v:VALS[i],q,a,link:"",start:"",len:"",rstart:"",img:"",img2:""}))}))});
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
+const save=()=>{try{localStorage.setItem("nyttar-data",JSON.stringify(data));localStorage.setItem("nyttar-game",JSON.stringify(game));return true}catch(e){return false}};
+const pickDbl=()=>{const opts=[];data.cats.forEach((c,ci)=>c.qs.forEach((q,qi)=>{if(qi>=2)opts.push(ci+"-"+qi)}));const out=[];while(out.length<2&&opts.length)out.push(opts.splice(Math.floor(Math.random()*opts.length),1)[0]);return out};
+let data=load("nyttar-data",null)||fromSample();
+let game=load("nyttar-game",null)||{used:{},teams:[{name:"Lag 1",score:0},{name:"Lag 2",score:0},{name:"Lag 3",score:0}],dbl:null};
+function pickSkal(){const opts=[];data.cats.forEach((c,ci)=>c.qs.forEach((q,qi)=>{const k=ci+"-"+qi;if(!(game.dbl||[]).includes(k))opts.push(k)}));const out=[];while(out.length<3&&opts.length)out.push(opts.splice(Math.floor(Math.random()*opts.length),1)[0]);return out}
+function pickSpecial(){game.dbl=pickDbl();game.skal=pickSkal()}
+if(!Array.isArray(game.dbl)||game.dbl.length<2)game.dbl=pickDbl();
+if(!Array.isArray(game.skal)||game.skal.length<3)game.skal=pickSkal();
+const $=id=>document.getElementById(id);
+let cur=null,tInt=null;
+
+function renderBoard(){
+  const b=$("board"),n=data.cats.length;b.style.setProperty("--n",n);
+  const rows=Math.max(...data.cats.map(c=>c.qs.length),0);
+  let h=data.cats.map(c=>`<div class="cat">${esc(c.name)}</div>`).join("");
+  for(let r=0;r<rows;r++)h+=data.cats.map((c,ci)=>{const q=c.qs[r],k=ci+"-"+r;
+    if(!q)return `<div></div>`;const u=game.used[k];
+    return `<button class="tile${u?" used":""}" data-k="${k}" ${u?'disabled aria-label="Brukt"':""}>${esc(q.v)}</button>`}).join("");
+  b.innerHTML=h;
+  const total=data.cats.reduce((s,c)=>s+c.qs.length,0),done=Object.keys(game.used).length;
+  const w=$("win");
+  if(total&&done>=total&&game.teams.length){const top=Math.max(...game.teams.map(t=>t.score));const ws=game.teams.filter(t=>t.score===top).map(t=>t.name);
+    w.textContent=(ws.length>1?"Uavgjort mellom ":"Vinner: ")+ws.join(" og ")+" med "+top+" poeng!";w.hidden=false}else w.hidden=true;
+}
+function renderTeams(){
+  const top=Math.max(...game.teams.map(t=>t.score),-Infinity);
+  $("teams").innerHTML=game.teams.map((t,i)=>`<div class="team${t.score===top&&t.score>0?" lead":""}">
+    <input value="${esc(t.name)}" data-name="${i}" aria-label="Lagnavn">
+    <div class="score${t.score<0?" neg":""}">${t.score}</div>
+    <div class="row"><button data-adj="${i}" data-d="-100">−100</button><button data-adj="${i}" data-d="100">+100</button><button data-del="${i}" aria-label="Fjern lag">Fjern</button></div>
+  </div>`).join("")+`<button class="addteam" id="addTeam">+ Legg til lag</button>`;
+}
+function render(){renderBoard();renderTeams();save()}
+
+let splashNext=null;const splashSeen=new Set();
+function splash(kind,next){const el=$("splash"),g=kind==="gift";el.className="splash on"+(g?" gift":"");
+  $("spT").textContent=g?"RAKETT":"SKÅL";$("spEmo").textContent=g?"🚀🎆":"🥂🍾";
+  $("spS").textContent=g?"Dobbel poengsum på dette spørsmålet!":"Godt nytt år – alle hever glasset!";splashNext=next}
+function endSplash(){if(!splashNext)return;const n=splashNext;splashNext=null;$("splash").className="splash";n()}
+function openQ(k){const sk=(game.skal||[]).includes(k),db=(game.dbl||[]).includes(k);
+  if((sk||db)&&!splashSeen.has(k)){splashSeen.add(k);splash(db?"gift":"skal",()=>showQ(k))}else showQ(k)}
+function showQ(k){
+  const [ci,qi]=k.split("-").map(Number),c=data.cats[ci],q=c.qs[qi];
+  const dbl=(game.dbl||[]).includes(k),val=q.v*(dbl?2:1);cur={k,val};
+  $("mdbl").innerHTML=dbl?`<span class="dbl">Rakett: dobbel pott!</span>`:"";
+  $("mmeta").textContent=c.name+" · "+val+" poeng";
+  $("mq").textContent=q.q;
+  const tid=trackId(q.link);sp.hide();$("mps").textContent="";
+  $("mplayrow").hidden=!tid;
+  if(tid){cur.clip={uri:"spotify:track:"+tid,start:secs(q.start),len:numSec(q.len,20),rstart:String(q.rstart||"").trim()?secs(q.rstart):null};$("mplay").textContent="▶ Spill "+cur.clip.len+" sek";jclock.reset(cur.clip.len);sp.load(cur.clip.uri)}
+  $("mlink").innerHTML=!tid&&/^https?:\/\//i.test(q.link||"")?`<a class="link" href="${esc(q.link)}" target="_blank" rel="noopener">Åpne lydklipp ↗</a>`:"";
+  $("ma").textContent=q.a;$("ma").hidden=true;$("mreveal").textContent="Vis svar";cur.q=q;syncImg();
+  $("mpts").innerHTML=game.teams.map((t,i)=>`<div class="pt"><b>${esc(t.name)}</b><div class="row"><button class="ok" data-ok="${i}">Riktig +${val}</button><button data-bad="${i}">Feil −${val}</button></div></div>`).join("");
+  stopT();$("mt").textContent=String(numSec(q.cd,10));$("mt").classList.remove("low");
+  $("mgive").disabled=false;$("mgive").textContent="Gi opp";$("ov").classList.add("on");$("mreveal").focus();
+}
+function closeQ(mark){stopT();sp.stop();if(cur&&(mark||cur.scored)){game.used[cur.k]=1}cur=null;$("ov").classList.remove("on");render()}
+function stopT(){clearInterval(tInt);tInt=null}
+const cdLen=()=>numSec(cur&&cur.q&&cur.q.cd,10);
+function startT(n){stopT();let s=n||10;$("mt").textContent=s;$("mt").classList.remove("low");
+  tInt=setInterval(()=>{s--;$("mt").textContent=s;if(s<=5)$("mt").classList.add("low");if(s<=0)stopT()},1000)}
+function syncImg(){const im=$("mimg"),q=cur&&cur.q;
+  const src=!q?"":(!$("ma").hidden&&imgSrc(q.img2))?imgSrc(q.img2):imgSrc(q.img);
+  if(src){if(im.getAttribute("src")!==src)im.src=src;im.hidden=false}else{im.hidden=true;im.removeAttribute("src")}
+  im.closest(".card").classList.toggle("hasimg",!im.hidden);fitImg()}
+function fitImg(){const im=$("mimg");if(im.hidden||!im.naturalWidth){im.style.width=im.style.height="";return}
+  const card=im.closest(".card"),cs=getComputedStyle(card),wide=matchMedia("(min-width:1000px)").matches;
+  const inner=card.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-16;
+  const z={s:[.55,.42,.32],m:[.82,.66,.45],l:[1,.86,.5]}[(cur&&cur.q&&cur.q.isz)||"m"]||[.82,.66,.45];
+  const maxW=(wide?(inner-(parseFloat(cs.columnGap)||0))*1.5/2.5:inner)*z[0],maxH=innerHeight*(wide?z[1]:z[2]);
+  const k=Math.min(maxW/im.naturalWidth,maxH/im.naturalHeight);
+  im.style.width=Math.floor(im.naturalWidth*k)+"px";im.style.height=Math.floor(im.naturalHeight*k)+"px"}
+$("mimg").addEventListener("load",fitImg);addEventListener("resize",fitImg);
+function reveal(){const a=$("ma");a.hidden=!a.hidden;if(!a.hidden&&cur&&cur.clip){stopT();sp.playOn(cur.clip)}$("mreveal").textContent=a.hidden?"Vis svar":"Skjul svar";syncImg()}
+
+$("board").addEventListener("click",e=>{const t=e.target.closest(".tile");if(t&&!t.disabled)openQ(t.dataset.k)});
+$("teams").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.id==="addTeam"){game.teams.push({name:"Lag "+(game.teams.length+1),score:0});render();return}
+  if(b.dataset.adj){game.teams[+b.dataset.adj].score+=+b.dataset.d;render()}
+  if(b.dataset.del){game.teams.splice(+b.dataset.del,1);render()}});
+$("teams").addEventListener("change",e=>{const i=e.target.dataset.name;if(i!=null){game.teams[+i].name=e.target.value.trim()||"Lag";render()}});
+$("mpts").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!cur)return;
+  if(b.dataset.ok){game.teams[+b.dataset.ok].score+=cur.val;cur.scored=true;if($("ma").hidden&&cur.clip){stopT();sp.playOn(cur.clip)}$("ma").hidden=false;$("mreveal").textContent="Skjul svar";syncImg();b.disabled=true;b.textContent="Fikk +"+cur.val;renderTeams();save()}
+  else if(b.dataset.bad){game.teams[+b.dataset.bad].score-=cur.val;b.disabled=true;b.textContent="Trukket";renderTeams();save()}});
+$("mreveal").onclick=reveal;$("mplay").onclick=()=>{if(cur&&cur.clip)sp.play(cur.clip)};$("mtimer").onclick=()=>startT(cdLen());
+$("mnone").onclick=()=>closeQ(true);
+$("mgive").onclick=()=>{if(!cur)return;cur.scored=true;if($("ma").hidden){$("ma").hidden=false;$("mreveal").textContent="Skjul svar";syncImg();stopT();if(cur.clip)sp.playOn(cur.clip)}$("mgive").disabled=true;$("mgive").textContent="Ingen fikk det";};$("mx").onclick=()=>closeQ(false);
+$("ov").addEventListener("click",e=>{if(e.target.id==="ov")closeQ(false)});
+document.addEventListener("keydown",e=>{if(splashNext){if([" ","Enter","Escape"].includes(e.key)){e.preventDefault();endSplash()}return}});
+$("splash").onclick=endSplash;
+document.addEventListener("keydown",e=>{if(!$("ov").classList.contains("on"))return;
+  if(e.key==="Escape")closeQ(false);
+  else if(e.key===" "&&e.target.tagName!=="BUTTON"){e.preventDefault();reveal()}});
+
+let armed=null;
+$("newBtn").onclick=()=>{const b=$("newBtn");
+  if(!armed){b.textContent="Sikker? Klikk igjen";armed=setTimeout(()=>{armed=null;b.textContent="Nytt spill"},3000);return}
+  clearTimeout(armed);armed=null;b.textContent="Nytt spill";
+  game.used={};game.teams.forEach(t=>t.score=0);pickSpecial();splashSeen.clear();render()};
+
+/* editor */
+function renderEd(){
+  $("edcats").innerHTML=data.cats.map((c,ci)=>`<div class="edcat">
+   <input value="${esc(c.name)}" data-cn="${ci}" aria-label="Kategorinavn">
+   ${c.qs.map((q,qi)=>`<div class="edq">
+     <label>${esc(q.v)} poeng</label>
+     <textarea data-f="q" data-c="${ci}" data-q="${qi}" placeholder="Spørsmål">${esc(q.q)}</textarea>
+     <input data-f="a" data-c="${ci}" data-q="${qi}" value="${esc(q.a)}" placeholder="Svar">
+     <input data-f="link" data-c="${ci}" data-q="${qi}" value="${esc(q.link)}" placeholder="Spotify-lenke til låten (valgfritt)">
+     <span class="ps lk" id="lk-${ci}-${qi}">${linkMsg(q.link)}</span>
+     <div class="flds">
+      <label>Start i låten<input data-f="start" data-c="${ci}" data-q="${qi}" value="${esc(q.start)}" placeholder="f.eks. 1:05"></label>
+      <label>Lengde på klippet (sek)<input data-f="len" data-c="${ci}" data-q="${qi}" value="${esc(q.len)}" placeholder="20" inputmode="numeric"></label>
+      <label>Fortsett fra ved «Vis svar»<input data-f="rstart" data-c="${ci}" data-q="${qi}" value="${esc(q.rstart)}" placeholder="f.eks. 2:10"></label>
+      <label>Nedtelling etterpå (sek)<input data-f="cd" data-c="${ci}" data-q="${qi}" value="${esc(q.cd)}" placeholder="10" inputmode="numeric"></label>
+     </div>
+     ${imgRow(ci,qi,q,"img","Bilde (vises med spørsmålet)")}<label style="margin-top:4px">Bildestørrelse</label><select data-f="isz" data-c="${ci}" data-q="${qi}">${[["s","Liten"],["m","Middels"],["l","Stor"]].map(([v,t])=>`<option value="${v}"${(q.isz||"m")===v?" selected":""}>${t}</option>`).join("")}</select>${imgRow(ci,qi,q,"img2","Svarbilde (vises ved «Vis svar», valgfritt)")}
+   </div>`).join("")}
+   <div class="ctrl" style="justify-content:flex-start;margin-bottom:0"><button data-delcat="${ci}">Fjern kategori</button></div>
+  </div>`).join("");
+  if($("json").closest("details").open)$("json").value=JSON.stringify(data);
+}
+$("edcats").addEventListener("input",e=>{const t=e.target;
+  if(t.dataset.cn!=null)data.cats[+t.dataset.cn].name=t.value;
+  else if(t.dataset.f){data.cats[+t.dataset.c].qs[+t.dataset.q][t.dataset.f]=t.value;if(t.dataset.f==="link"){const m=$("lk-"+t.dataset.c+"-"+t.dataset.q);if(m)m.textContent=linkMsg(t.value)}}
+  else return;
+  queueSave()});
+let saveT=null;
+function saveMsg(ok){const m=$("saveMsg");m.textContent=ok?"Alt er lagret.":"Ble IKKE lagret – det er for lite plass. Fjern et bilde.";m.style.color=ok?"":"#f4c95d"}
+function queueSave(){clearTimeout(saveT);$("saveMsg").textContent="Lagrer …";saveT=setTimeout(()=>{saveT=null;saveMsg(save())},700)}
+function flushSave(){if(saveT){clearTimeout(saveT);saveT=null;saveMsg(save())}}
+addEventListener("pagehide",flushSave);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)flushSave()});
+$("edcats").addEventListener("click",e=>{const b=e.target.closest("[data-delcat]");if(!b)return;
+  data.cats.splice(+b.dataset.delcat,1);game.used={};pickSpecial();save();renderEd()});
+$("addCat").onclick=()=>{data.cats.push({name:"Ny kategori",qs:VALS.map(v=>({v,q:"",a:"",link:"",start:"",len:"",rstart:"",img:"",img2:""}))});save();renderEd()};
+$("resetData").onclick=()=>{data=fromSample();game.used={};pickSpecial();save();renderEd()};
+$("editBtn").onclick=()=>{$("snow").style.display="none";$("play").style.display="none";$("ed").classList.add("on");$("editBtn").style.display="none";renderEd()};
+$("edDone").onclick=()=>{flushSave();$("snow").style.display="";$("play").style.display="";$("ed").classList.remove("on");$("editBtn").style.display="";if(!Array.isArray(game.dbl)||game.dbl.length<2)game.dbl=pickDbl();render()};
+$("json").closest("details").addEventListener("toggle",e=>{if(e.target.open)$("json").value=JSON.stringify(data)});
+$("copyJson").onclick=async()=>{try{await navigator.clipboard.writeText($("json").value);$("jsonMsg").textContent="Kopiert."}catch(e){$("json").select();$("jsonMsg").textContent="Merk teksten og kopier manuelt."}};
+$("dlFile").onclick=()=>{flushSave();
+  const cats=data.cats.map(c=>({...c,qs:c.qs.map(q=>{const q2={...q};for(const f of ["img","img2"])q2[f]=imgSrc(q[f]);return q2})}));
+  const o={app:"jeopardy-backup",v:1,title:document.title,saved:new Date().toISOString(),data:{cats},game:{teams:game.teams.map(t=>({name:t.name,score:0}))}};
+  const u=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:"application/json"}));
+  const a=document.createElement("a");a.href=u;a.download=document.title.toLowerCase().replace(/[^a-z0-9æøå]+/g,"-")+"-"+new Date().toISOString().slice(0,10)+".json";
+  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(u);a.remove()},4000);
+  $("fileMsg").textContent="Filen er lastet ned (ligger i Nedlastinger). Last den opp på arkivsiden."};
+$("upFile").addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;
+  const m=$("fileMsg");m.textContent="Leser filen …";
+  let o;try{o=JSON.parse(await f.text())}catch(err){m.textContent="Kunne ikke lese filen.";return}
+  const d=o&&o.app==="jeopardy-backup"?o.data:o;
+  if(!d||!Array.isArray(d.cats)){m.textContent="Dette er ikke en Jeopardy-fil.";return}
+  if(idbOK){for(const c of d.cats)for(const q of (c.qs||[]))for(const k of ["img","img2"]){
+    if(/^data:image\//.test(q[k]||"")){const id=k+"-"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+      try{await IDB.put(id,q[k]);imgCache[id]=q[k];q[k]="idb:"+id}catch(err){}}}}
+  if(o.game&&Array.isArray(o.game.teams)&&o.game.teams.length)game.teams=o.game.teams.map(t=>({name:String(t.name||"Lag"),score:0}));
+  $("json").value=JSON.stringify(d);$("loadJson").click();
+  m.textContent=$("jsonMsg").textContent==="Lastet inn."?"Spillet er lastet inn fra filen.":"Kunne ikke laste inn filen."});
+$("loadJson").onclick=()=>{try{const d=JSON.parse($("json").value);if(!Array.isArray(d.cats))throw 0;
+  d.cats=d.cats.map(c=>({name:String(c.name||""),qs:(c.qs||[]).map((q,i)=>({v:Number(q.v)||VALS[i]||100,q:String(q.q||""),a:String(q.a||""),link:String(q.link||""),start:String(q.start||""),len:String(q.len||""),rstart:String(q.rstart||""),img:keepImg(q.img),img2:keepImg(q.img2),isz:["s","m","l"].includes(q.isz)?q.isz:"m",cd:String(q.cd||"")}))}));
+  data=d;game.used={};pickSpecial();save();renderEd();$("jsonMsg").textContent="Lastet inn."}catch(e){$("jsonMsg").textContent="Kunne ikke lese teksten."}};
+
+/* bildelager (IndexedDB) */
+const IDB={db:null,
+  open(){return new Promise((res,rej)=>{if(!window.indexedDB)return rej(new Error("no idb"));const q=indexedDB.open("nyttar-bilder",1);
+    q.onupgradeneeded=()=>q.result.createObjectStore("img");q.onsuccess=()=>{this.db=q.result;res()};q.onerror=()=>rej(q.error)})},
+  run(mode,fn){return new Promise((res,rej)=>{const t=this.db.transaction("img",mode),st=t.objectStore("img");let out;const rq=fn(st);if(rq)rq.onsuccess=()=>{out=rq.result};t.oncomplete=()=>res(out);t.onerror=()=>rej(t.error)})},
+  put(k,v){return this.run("readwrite",st=>st.put(v,k))},
+  del(k){return this.run("readwrite",st=>st.delete(k))},
+  all(){return new Promise((res,rej)=>{const out={},c=this.db.transaction("img").objectStore("img").openCursor();c.onsuccess=()=>{const x=c.result;if(x){out[x.key]=x.value;x.continue()}else res(out)};c.onerror=()=>rej(c.error)})}};
+let imgCache={},idbOK=false;
+function imgSrc(v){v=String(v||"");if(v.startsWith("idb:"))return imgCache[v.slice(4)]||"";return /^data:image\//.test(v)?v:""}
+function keepImg(v){v=String(v||"");return /^(data:image\/|idb:)/.test(v)?v:""}
+function dropImg(v){v=String(v||"");if(idbOK&&v.startsWith("idb:")){const k=v.slice(4);delete imgCache[k];IDB.del(k).catch(()=>{})}}
+async function initImgs(){
+  try{await IDB.open();imgCache=await IDB.all();idbOK=true}catch(e){idbOK=false;return}
+  let moved=false;
+  for(const c of data.cats)for(const q of c.qs)for(const f of ["img","img2"]){
+    if(/^data:image\//.test(q[f]||"")){const id=f+"-"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+      try{await IDB.put(id,q[f]);imgCache[id]=q[f];q[f]="idb:"+id;moved=true}catch(e){}}}
+  if(moved)save();
+  if($("ed").classList.contains("on"))renderEd()}
+
+/* bilder */
+async function shrink(file){
+  const url=URL.createObjectURL(file);
+  try{const img=new Image();img.src=url;await img.decode();
+    const sc=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight));
+    const c=document.createElement("canvas");c.width=Math.round(img.naturalWidth*sc);c.height=Math.round(img.naturalHeight*sc);
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);return c.toDataURL("image/jpeg",0.85)}
+  finally{URL.revokeObjectURL(url)}}
+function imgRow(ci,qi,q,f,label){const v=q[f]||"",id=ci+"-"+qi+"-"+f;
+  return `<label style="margin-top:4px">${esc(label)}</label><div class="imgrow">${imgSrc(v)?`<img src="${esc(imgSrc(v))}" alt="">`:""}<label class="filebtn">${v?"Bytt bilde":"Legg til bilde"}<input type="file" accept="image/*" data-imgc="${ci}" data-imgq="${qi}" data-imgf="${f}" hidden></label>${v?`<button data-rmimg="${id}">Fjern</button>`:""}<span class="ps" id="im-${id}"></span></div>`}
+$("edcats").addEventListener("change",async e=>{const t=e.target;if(t.dataset.imgc==null||!t.files||!t.files[0])return;
+  const ci=+t.dataset.imgc,qi=+t.dataset.imgq,f=t.dataset.imgf==="img2"?"img2":"img",q=data.cats[ci].qs[qi],old=q[f],st=$("im-"+ci+"-"+qi+"-"+f);
+  st.textContent="Leser bildet …";
+  let url;try{url=await shrink(t.files[0])}catch(err){st.textContent="Kunne ikke lese bildet. Prøv JPG eller PNG.";return}
+  if(idbOK){const id=f+"-"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+    try{await IDB.put(id,url)}catch(err){st.textContent="Kunne ikke lagre bildet.";return}
+    imgCache[id]=url;q[f]="idb:"+id;save();dropImg(old);renderEd();return}
+  q[f]=url;
+  if(!save()){q[f]=old;save();st.textContent="Ikke plass til flere bilder. Fjern et annet bilde først.";return}
+  renderEd()});
+$("edcats").addEventListener("click",e=>{const b=e.target.closest("[data-rmimg]");if(!b)return;
+  const [ci,qi,f]=b.dataset.rmimg.split("-");const q=data.cats[+ci].qs[+qi],k=f==="img2"?"img2":"img",old=q[k];q[k]="";save();dropImg(old);renderEd()});
+
+/* jule-ur */
+const jclock={raf:null,t0:0,len:20,C:263.9,
+  set(rem){rem=Math.max(0,rem);$("jnum").textContent=Math.ceil(rem);$("jring").setAttribute("stroke-dashoffset",(this.C*(1-rem/this.len)).toFixed(1));$("jclock").classList.toggle("done",rem<=0)},
+  reset(len){cancelAnimationFrame(this.raf);this.len=len||20;this.set(this.len)},
+  start(len){cancelAnimationFrame(this.raf);this.len=len||20;this.t0=performance.now();
+    const tick=()=>{const rem=this.len-(performance.now()-this.t0)/1000;this.set(rem);if(rem>0)this.raf=requestAnimationFrame(tick)};tick()},
+  freeze(){cancelAnimationFrame(this.raf)}};
+
+/* fyrverkeri og glitter */
+{const cv=$("snow"),cx=cv.getContext("2d");let W=0,H=0,gl=[],parts=[],rockets=[],t=0;
+ const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+ const COLS=["#ffffff","#dfe3ec","#c7ccd8","#f4c95d","#ffe6a3","#b9c8ff"];
+ const size=()=>{W=cv.width=innerWidth;H=cv.height=innerHeight;gl=Array.from({length:Math.round(W*H/9000)},()=>({x:Math.random()*W,y:Math.random()*H,r:.4+Math.random()*1.4,p:Math.random()*6.3,s:.02+Math.random()*.05}))};
+ size();addEventListener("resize",size);
+ const launch=()=>rockets.push({x:W*(.12+Math.random()*.76),y:H+10,vy:-(H*.011+Math.random()*H*.004),ty:H*(.12+Math.random()*.33),c:COLS[Math.floor(Math.random()*COLS.length)]});
+ const burst=r=>{const n=60+Math.floor(Math.random()*40);for(let i=0;i<n;i++){const a=Math.PI*2*i/n,v=1.2+Math.random()*2.6;parts.push({x:r.x,y:r.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:1,c:Math.random()<.3?"#ffffff":r.c})}};
+ const draw=()=>{t++;cx.clearRect(0,0,W,H);
+   for(const g of gl){g.p+=g.s;const a=.25+.75*Math.abs(Math.sin(g.p));cx.globalAlpha=a;cx.fillStyle="#ffffff";cx.beginPath();cx.arc(g.x,g.y,g.r,0,7);cx.fill();
+     if(g.r>1.4&&a>.9){cx.fillRect(g.x-g.r*3,g.y-.4,g.r*6,.8);cx.fillRect(g.x-.4,g.y-g.r*3,.8,g.r*6)}}
+   if(!still){
+     if(t%95===0||(t%37===0&&Math.random()<.35))launch();
+     for(const r of rockets){r.y+=r.vy;r.vy*=.992;cx.globalAlpha=1;cx.fillStyle=r.c;cx.fillRect(r.x-1.2,r.y,2.4,10);cx.globalAlpha=.35;cx.fillRect(r.x-.6,r.y+10,1.2,22);if(r.y<=r.ty){r.done=1;burst(r)}}
+     rockets=rockets.filter(r=>!r.done);
+     for(const p of parts){p.x+=p.vx;p.y+=p.vy;p.vy+=.035;p.vx*=.985;p.vy*=.985;p.l-=.011;cx.globalAlpha=Math.max(0,p.l);cx.fillStyle=p.c;cx.beginPath();cx.arc(p.x,p.y,1.6,0,7);cx.fill()}
+     parts=parts.filter(p=>p.l>0);
+     requestAnimationFrame(draw)}
+   cx.globalAlpha=1};
+ draw()}
+
+/* Spotify Web Playback SDK */
+function trackId(l){const m=String(l||"").match(/track[\/:]([A-Za-z0-9]{22})/);return m?m[1]:null}
+function linkMsg(l){l=String(l||"").trim();if(!l)return "";
+  if(trackId(l))return "✓ Spotify-låt – spilles av i spillet";
+  if(/spotify\.link|spoti\.fi/i.test(l))return "Kortlenke fra mobilen. Åpne den i nettleseren og kopier hele adressen (open.spotify.com/track/…).";
+  if(/open\.spotify\.com\/(album|playlist|artist|episode)/i.test(l))return "Dette er ikke en sanglenke. Kopier lenken til selve låten (Del → Kopier sanglenke).";
+  return "Ikke en Spotify-sanglenke. Vises bare som en lenke i spillet.";}
+function numSec(v,d){v=String(v??"").trim();if(!v)return d;const n=v.includes(":")?secs(v):parseFloat(v.replace(",",".").replace(/[^\d.]/g,""));return n>0?Math.round(n):d}
+function secs(t){t=String(t||"").trim();if(!t)return 0;const p=t.split(":").map(Number);return p.some(isNaN)?0:p.reduce((a,b)=>a*60+b,0)}
+const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const cid=()=>(LS.get("mjs-sp-cid")||"").trim();
+const sp={player:null,device:null,timer:null,pending:null,
+  redirect:()=>location.origin+location.pathname.replace(/index\.html$/i,""),
+  msg(t){$("mps").textContent=t},
+  setStatus(t,ok){$("spStatus").textContent=t;const p=$("spPill");p.textContent=ok?"Spotify tilkoblet":"Spotify ikke tilkoblet";p.classList.toggle("on",!!ok)},
+  tok(){try{return JSON.parse(LS.get("mjs-sp-tok")||"null")}catch(e){return null}},
+  async login(){
+    if(!cid()){this.setStatus("Lim inn Client ID først.");return}
+    if(!window.isSecureContext||!crypto.subtle){this.setStatus("Siden må åpnes fra https (f.eks. GitHub Pages) eller http://127.0.0.1 for å koble til Spotify.");return}
+    const ver=b64u(crypto.getRandomValues(new Uint8Array(48)));LS.set("mjs-sp-ver",ver);
+    const ch=b64u(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ver)));
+    const q=new URLSearchParams({client_id:cid(),response_type:"code",redirect_uri:this.redirect(),code_challenge_method:"S256",code_challenge:ch,scope:"streaming user-read-email user-read-private user-modify-playback-state user-read-playback-state"});
+    location.href="https://accounts.spotify.com/authorize?"+q},
+  async tokenReq(body){
+    const r=await fetch("https://accounts.spotify.com/api/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams(body)});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok||!j.access_token)throw new Error(j.error_description||j.error||("HTTP "+r.status));
+    const old=this.tok()||{};
+    LS.set("mjs-sp-tok",JSON.stringify({a:j.access_token,r:j.refresh_token||old.r,e:Date.now()+(j.expires_in||3600)*1000}))},
+  async handleRedirect(){
+    const u=new URLSearchParams(location.search);if(!u.has("code")&&!u.has("error"))return;
+    history.replaceState(null,"",location.pathname.replace(/index\.html$/i,""));
+    if(u.get("error")){this.setStatus("Spotify avviste innloggingen: "+u.get("error"));return}
+    try{await this.tokenReq({client_id:cid(),grant_type:"authorization_code",code:u.get("code"),redirect_uri:this.redirect(),code_verifier:LS.get("mjs-sp-ver")||""})}
+    catch(e){this.setStatus("Kunne ikke hente tilgang: "+e.message)}},
+  async access(){
+    const t=this.tok();if(!t)return null;if(t.e>Date.now()+60000)return t.a;if(!t.r)return null;
+    try{await this.tokenReq({client_id:cid(),grant_type:"refresh_token",refresh_token:t.r});return this.tok().a}catch(e){return null}},
+  logout(){LS.set("mjs-sp-tok",null);if(this.player)this.player.disconnect();this.player=null;this.device=null;this.setStatus("Ikke tilkoblet.")},
+  startTimer(c){clearTimeout(this.timer);jclock.start(c.len);this.timer=setTimeout(()=>{try{this.player.pause()}catch(e){}this.msg("Stopp! Nedtellingen er i gang.");if(cur)startT(cdLen())},c.len*1000)},
+  async init(){
+    await this.handleRedirect();
+    if(!this.tok()){if(!$("spStatus").textContent)this.setStatus("Ikke tilkoblet.");return}
+    this.setStatus("Kobler til …");
+    window.onSpotifyWebPlaybackSDKReady=()=>{
+      const p=new Spotify.Player({name:"Nyttårs-Jeopardy",getOAuthToken:cb=>{this.access().then(a=>cb(a||""))},volume:0.9});this.player=p;
+      p.addListener("ready",({device_id})=>{this.device=device_id;this.setStatus("Tilkoblet – klar til å spille.",true)});
+      p.addListener("not_ready",()=>{this.device=null;this.setStatus("Spilleren mistet forbindelsen. Last siden på nytt.")});
+      p.addListener("initialization_error",({message})=>this.setStatus("Nettleseren støtter ikke avspillingen: "+message));
+      p.addListener("authentication_error",()=>{LS.set("mjs-sp-tok",null);this.setStatus("Innloggingen gikk ut. Koble til på nytt.")});
+      p.addListener("account_error",()=>this.setStatus("Spotify krever Premium for å spille her."));
+      p.addListener("playback_error",({message})=>this.msg("Avspillingsfeil: "+message));
+      p.addListener("player_state_changed",s=>{if(this.pending&&s&&!s.paused&&!s.loading){const c=this.pending;this.pending=null;this.msg("Spiller …");this.startTimer(c)}});
+      p.connect()};
+    const s=document.createElement("script");s.src="https://sdk.scdn.co/spotify-player.js";
+    s.onerror=()=>this.setStatus("Fikk ikke lastet Spotify-spilleren. Sjekk nettet.");document.body.appendChild(s)},
+  async playReq(uri,pos){
+    const wait=ms=>new Promise(r=>setTimeout(r,ms));let r=null;
+    for(let i=0;i<3;i++){
+      if(!this.device){await this.reconnect();if(!this.device)return r}
+      const a=await this.access();if(!a)return r;
+      const H={Authorization:"Bearer "+a,"Content-Type":"application/json"};
+      r=await fetch("https://api.spotify.com/v1/me/player/play?device_id="+encodeURIComponent(this.device),{method:"PUT",headers:H,body:JSON.stringify({uris:[uri],position_ms:Math.round(pos*1000)})}).catch(()=>null);
+      if(r&&r.ok)return r;
+      if(r&&r.status===404&&i===0){this.msg("Finner spilleren igjen …");
+        await fetch("https://api.spotify.com/v1/me/player",{method:"PUT",headers:H,body:JSON.stringify({device_ids:[this.device],play:false})}).catch(()=>null);await wait(1500);continue}
+      if(r&&r.status===404&&i===1){await this.reconnect();continue}
+      if(r&&(r.status===502||r.status===503)){await wait(1000);continue}
+      return r}
+    return r},
+  async reconnect(){const p=this.player;if(!p)return;const wait=ms=>new Promise(r=>setTimeout(r,ms));
+    this.msg("Kobler til Spotify-spilleren på nytt …");this.device=null;try{p.disconnect()}catch(e){}
+    await wait(600);try{await p.connect()}catch(e){}
+    for(let i=0;i<40&&!this.device;i++)await wait(250)},
+  async play(clip){
+    clearTimeout(this.timer);this.pending=null;jclock.reset(clip.len);
+    if(this.player)this.player.activateElement();
+    if(!this.device)await this.reconnect();
+    if(!this.device){this.msg("Spotify er ikke tilkoblet. Koble til under «Rediger spørsmål».");return}
+    this.msg("Starter …");
+    const a=await this.access();if(!a){this.msg("Innloggingen gikk ut. Koble til på nytt.");return}
+    this.pending=clip;
+    const r=await this.playReq(clip.uri,clip.start);
+    if(r&&r.ok)this.lastClip=clip.uri;
+    if(!r||!r.ok){this.pending=null;this.msg(r&&r.status===404?"Fant ikke spilleren. Last inn siden på nytt og prøv igjen.":"Spotify svarte med feil"+(r?" ("+r.status+")":"")+". Prøv igjen.");return}
+    setTimeout(()=>{if(this.pending===clip){this.pending=null;this.msg("Spiller …");this.startTimer(clip)}},2500)},
+  async playOn(clip){
+    jclock.freeze();
+    clearTimeout(this.timer);this.pending=null;
+    if(this.player)this.player.activateElement();
+    if(!this.device)return;
+    if(clip.rstart!=null){
+      if(this.lastClip===clip.uri){try{await this.player.seek(Math.round(clip.rstart*1000));this.player.resume()}catch(e){}this.msg("Spiller videre …");return}
+      const a=await this.access();if(!a)return;
+      const r=await this.playReq(clip.uri,clip.rstart);
+      if(r&&r.ok)this.lastClip=clip.uri;this.msg(r&&r.ok?"Spiller videre …":"Fikk ikke spilt låten videre.");return}
+    if(this.lastClip===clip.uri){try{this.player.resume()}catch(e){}this.msg("Spiller videre …");return}
+    let st=null;try{st=await this.player.getCurrentState()}catch(e){}
+    const t=st&&st.track_window&&st.track_window.current_track;
+    if(t&&(t.uri===clip.uri||t.id===clip.uri.split(":")[2])){if(st.paused)this.player.resume();this.msg("Spiller videre …");return}
+    const a=await this.access();if(!a)return;
+    const r=await this.playReq(clip.uri,clip.start);
+    if(r&&r.ok)this.lastClip=clip.uri;
+    this.msg(r&&r.ok?"Spiller …":"Fikk ikke spilt låten videre.")},
+  watch(){let hidAt=0;document.addEventListener("visibilitychange",()=>{if(document.hidden){hidAt=Date.now()}else if(this.player&&hidAt&&Date.now()-hidAt>5*60000){this.reconnect()}})},
+  stop(){clearTimeout(this.timer);jclock.freeze();this.pending=null;this.lastClip=null;if(this.player)try{this.player.pause()}catch(e){}},
+  load(){},show(){},hide(){}};
+$("spCid").value=cid();$("spRedir").value=sp.redirect();
+$("spCid").addEventListener("input",e=>LS.set("mjs-sp-cid",e.target.value.trim()));
+$("spCopy").onclick=async()=>{try{await navigator.clipboard.writeText(sp.redirect());$("spCopy").textContent="Kopiert"}catch(e){$("spRedir").select()}};
+$("spLogin").onclick=()=>sp.login();$("spOut").onclick=()=>sp.logout();
+
+render();sp.init();sp.watch();initImgs();
+}
+</script>
+</body>
+</html>
