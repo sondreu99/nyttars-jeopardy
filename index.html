@@ -483,7 +483,7 @@ const yt={player:null,p:null,
 const TLC=["#5fd3ff","#ff7ab8","#9cf07a","#c79bff","#ffa24d","#5ff0d0","#ff6b6b","#e6e6e6"];
 const yNum=v=>{const m=String(v==null?"":v).match(/-?\d+/);return m?+m[0]:null};
 function tlCfg(q){const y=yNum(q&&q.year);if(y==null)return null;let tol=Math.abs(yNum(q.tol)||0),a=yNum(q.yfrom),b=yNum(q.yto);
-  if(a==null)a=1960;if(b==null)b=2026;if(a>b)[a,b]=[b,a];a=Math.min(a,y-Math.max(2,tol));b=Math.max(b,y+Math.max(2,tol));return {y,tol,a,b}}
+  if(a==null)a=2000;if(b==null)b=2026;if(a>b)[a,b]=[b,a];a=Math.min(a,y-tol);b=Math.max(b,y+tol);return {y,tol,a,b}}
 const tl={cfg:null,pins:{},act:0,
   start(q){this.cfg=tlCfg(q);this.pins={};this.act=null;$("tlyear").value="";$("tlerr").textContent="";$("mtl").hidden=!this.cfg;$("mtl").closest(".card").classList.toggle("hastl",!!this.cfg);if(this.cfg)this.draw()},
   shown(){return !!this.cfg&&!$("ma").hidden&&!$("ma").classList.contains("ytwait")},
@@ -595,7 +595,7 @@ function renderEd(){
      <span class="ps lk" id="yk-${ci}-${qi}">${ytMsg(q.yt)}</span>
      <div class="flds tlf"><label>Tidslinje: fasit-år<input data-f="year" data-c="${ci}" data-q="${qi}" value="${esc(q.year)}" placeholder="f.eks. 2011" inputmode="numeric"></label>
       <label>Poeng innenfor ± år<input data-f="tol" data-c="${ci}" data-q="${qi}" value="${esc(q.tol)}" placeholder="0" inputmode="numeric"></label>
-      <label>Tidslinje fra år<input data-f="yfrom" data-c="${ci}" data-q="${qi}" value="${esc(q.yfrom)}" placeholder="1960" inputmode="numeric"></label>
+      <label>Tidslinje fra år<input data-f="yfrom" data-c="${ci}" data-q="${qi}" value="${esc(q.yfrom)}" placeholder="2000" inputmode="numeric"></label>
       <label>Tidslinje til år<input data-f="yto" data-c="${ci}" data-q="${qi}" value="${esc(q.yto)}" placeholder="2026" inputmode="numeric"></label></div>
      ${imgRow(ci,qi,q,"img","Bilde (vises med spørsmålet)")}<label style="margin-top:4px">Bildestørrelse</label><select data-f="isz" data-c="${ci}" data-q="${qi}">${[["s","Liten"],["m","Middels"],["l","Stor"]].map(([v,t])=>`<option value="${v}"${(q.isz||"m")===v?" selected":""}>${t}</option>`).join("")}</select>${imgRow(ci,qi,q,"img2","Svarbilde (vises ved «Vis svar», valgfritt)")}${imgRow(ci,qi,q,"img3","Svarbilde 2 (vises ved siden av, valgfritt)")}
    </div>`).join("")}
