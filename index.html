@@ -197,6 +197,26 @@ body{background:radial-gradient(90% 60% at 50% -10%,#2b3274 0,#0c1030 45%,#03050
 .ytwait{display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;color:#c9cfe0;font-size:clamp(15px,1.4vw,22px);margin:-1vh 0 2vh}
 .ytwait[hidden]{display:none}
 .bnv{color:#ffd76a}
+.tl{margin:0 0 2vh;text-align:left}
+.tlteams{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-bottom:1vh}
+.tlteams button{border:3px solid var(--c);background:rgba(0,0,0,.25);color:#fff;font-weight:800;padding:6px 16px;border-radius:999px;font-size:clamp(14px,1.2vw,20px)}
+.tlteams button.on{background:var(--c);color:#10142e}
+.tlteams button.in{box-shadow:0 0 0 3px #1fa463}.tlteams button.out{opacity:.55}
+.tltrack{position:relative;height:120px;cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none}
+.tlin{position:absolute;left:4%;right:4%;top:0;bottom:0}
+.tlline{position:absolute;left:0;right:0;bottom:38px;height:6px;background:#c9cfe0;border-radius:3px}
+.tltick{position:absolute;bottom:14px;transform:translateX(-50%);font-size:clamp(12px,1vw,17px);color:#c9cfe0;font-weight:700}
+.tltick::before{content:"";position:absolute;left:50%;bottom:22px;width:2px;height:12px;background:#c9cfe0}
+.tlband{position:absolute;bottom:30px;height:22px;background:rgba(255,215,106,.3);border:2px solid #ffd76a;border-radius:11px;min-width:6px;transform:translateX(-3px)}
+.tlpin{position:absolute;bottom:44px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;pointer-events:none}.tlpin.fasit .lab{white-space:nowrap}
+.tlpin .lab{background:var(--c);color:#10142e;font-weight:800;border-radius:8px;padding:3px 9px;white-space:nowrap;font-size:clamp(12px,1.05vw,18px);line-height:1.2;text-align:center}
+.tlpin .stem{width:3px;background:var(--c)}
+.tlpin .dot{width:14px;height:14px;border-radius:50%;background:var(--c);border:2px solid #fff;margin-bottom:-7px}
+.tlpin.fasit{z-index:1}.tlpin.fasit .lab{font-size:clamp(16px,1.6vw,28px);padding:4px 12px;box-shadow:0 0 18px rgba(255,215,106,.8)}
+.tlpin.fasit .dot{width:20px;height:20px;margin-bottom:-10px}
+.tlfoot{display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;color:#c9cfe0;font-size:clamp(14px,1.2vw,20px)}
+.flds.tlf{grid-template-columns:repeat(4,1fr)}
+.card.hastl .q{font-size:clamp(24px,3vw,52px);margin:.5vh auto 1.5vh}.card.hastl .a{font-size:clamp(28px,3.4vw,60px);margin:1vh 0}.card.hastl .pts{margin-top:1vh}
 </style>
 </head>
 <body>
@@ -253,6 +273,11 @@ body{background:radial-gradient(90% 60% at 50% -10%,#2b3274 0,#0c1030 45%,#03050
     <div id="mdbl"></div>
     <div class="meta" id="mmeta"></div>
     <div class="q" id="mq"></div>
+    <div class="tl" id="mtl" hidden>
+      <div class="tlteams" id="tlteams"></div>
+      <div class="tltrack" id="tltrack"><div class="tlin" id="tlin"></div></div>
+      <div class="tlfoot"><span id="tlhint"></span><button class="gold" id="tlaward" hidden>Gi poeng til lagene innenfor</button></div>
+    </div>
     <div class="qpics" id="mpics" hidden><img id="mimg" class="qimg" alt="Bilde til spørsmålet" hidden><img id="mimg2" class="qimg" alt="Svarbilde 2" hidden></div>
     <div class="ytbox" id="ytbox" hidden><div id="ytp"></div><div class="ytcover" id="ytcover" hidden><b>Reklame …</b><span>Klippet og svaret kommer straks</span><button id="ytPeek">Vis reklamen (for å hoppe over)</button></div></div>
     <div id="mlink"></div>
@@ -414,7 +439,7 @@ function showQ(k){
   $("mplayrow").hidden=!tid;
   if(tid){cur.clip={uri:"spotify:track:"+tid,start:secs(q.start),len:numSec(q.len,20),rstart:String(q.rstart||"").trim()?secs(q.rstart):null};$("mplay").textContent="▶ Spill "+cur.clip.len+" sek";jclock.reset(cur.clip.len);sp.load(cur.clip.uri)}
   $("mlink").innerHTML=!tid&&/^https?:\/\//i.test(q.link||"")?`<a class="link" href="${esc(q.link)}" target="_blank" rel="noopener">Åpne lydklipp ↗</a>`:"";
-  $("ma").textContent=q.a;$("ma").hidden=true;$("mreveal").textContent="Vis svar";cur.q=q;if(ytId(q.yt))yt.load();syncImg();
+  $("ma").textContent=q.a;$("ma").hidden=true;$("mreveal").textContent="Vis svar";cur.q=q;tl.awarded=false;tl.start(q);if(ytId(q.yt))yt.load();syncImg();
   const lo=cur.kaos==="double"?"Riktig ×2":cur.kaos==="secret"?"Riktig +???":"Riktig +"+val;
   const lb=cur.kaos==="double"?"Feil ÷2":cur.kaos==="nominus"?"Feil (0)":cur.kaos==="secret"?"Feil −???":"Feil −"+val;
   $("mpts").innerHTML=game.teams.map((t,i)=>`<div class="pt"><b>${esc(t.name)}</b><div class="row"><button class="ok" data-ok="${i}">${lo}</button><button data-bad="${i}">${lb}</button></div></div>`).join("");
@@ -440,16 +465,49 @@ const yt={player:null,p:null,
       ok=!!(Date.now()-t0>1000&&p&&p.getPlayerState&&p.getPlayerState()===1&&(!d||!d.video_id||d.video_id===id)&&p.getCurrentTime()>start+.3)}catch(e){}
       if(ok||Date.now()-t0>45000)this.revealNow()},250)},
   waiting:false,
-  revealNow(){clearInterval(this.iv);this.iv=null;$("ma").classList.remove("ytwait");$("ytwait").hidden=true;$("ytcover").hidden=true;
+  revealNow(){clearInterval(this.iv);this.iv=null;$("ma").classList.remove("ytwait");$("ytwait").hidden=true;$("ytcover").hidden=true;if(tl.cfg)tl.draw();
     if(this.waiting){this.waiting=false;try{this.player&&this.player.unMute&&this.player.unMute()}catch(e){}}},
-  async show(id,start){$("ytbox").hidden=false;$("ma").classList.add("ytwait");$("ytwait").hidden=false;$("ytcover").hidden=false;this.waiting=true;
+  async show(id,start){$("ytbox").hidden=false;$("ma").classList.add("ytwait");$("ytwait").hidden=false;$("ytcover").hidden=false;this.waiting=true;if(tl.cfg)tl.draw();
     await this.load();if(!(window.YT&&YT.Player)){this.revealNow();return}
     this.watch(start,id);
     if(!this.player){this.player=new YT.Player("ytp",{videoId:id,playerVars:{start:Math.floor(start),autoplay:1,rel:0,playsinline:1},events:{onReady:e=>{try{if(this.waiting)e.target.mute();e.target.seekTo(start,true);e.target.playVideo()}catch(err){}}}})}
     else{try{if(this.waiting&&this.player.mute)this.player.mute();this.player.loadVideoById({videoId:id,startSeconds:start})}catch(e){}}},
   hide(){this.revealNow();$("ytbox").hidden=true;try{this.player&&this.player.stopVideo&&this.player.stopVideo()}catch(e){}}};
+const TLC=["#5fd3ff","#ff7ab8","#9cf07a","#c79bff","#ffa24d","#5ff0d0","#ff6b6b","#e6e6e6"];
+const yNum=v=>{const m=String(v==null?"":v).match(/-?\d+/);return m?+m[0]:null};
+function tlCfg(q){const y=yNum(q&&q.year);if(y==null)return null;let tol=Math.abs(yNum(q.tol)||0),a=yNum(q.yfrom),b=yNum(q.yto);
+  if(a==null)a=1960;if(b==null)b=2026;if(a>b)[a,b]=[b,a];a=Math.min(a,y-Math.max(2,tol));b=Math.max(b,y+Math.max(2,tol));return {y,tol,a,b}}
+const tl={cfg:null,pins:{},act:0,
+  start(q){this.cfg=tlCfg(q);this.pins={};this.act=0;$("mtl").hidden=!this.cfg;$("mtl").closest(".card").classList.toggle("hastl",!!this.cfg);if(this.cfg)this.draw()},
+  shown(){return !!this.cfg&&!$("ma").hidden&&!$("ma").classList.contains("ytwait")},
+  pct(y){const c=this.cfg;return (y-c.a)/(c.b-c.a)*100},
+  inside(i){const p=this.pins[i];return p!=null&&Math.abs(p-this.cfg.y)<=this.cfg.tol},
+  draw(){const c=this.cfg;if(!c)return;const T=game.teams,show=this.shown();
+    $("tlteams").innerHTML=T.map((t,i)=>`<button data-tlt="${i}" style="--c:${TLC[i%TLC.length]}" class="${i===this.act&&!show?"on":""}${show&&this.pins[i]!=null?(this.inside(i)?" in":" out"):""}">${esc(t.name)}${this.pins[i]!=null?": "+this.pins[i]:""}${show&&this.pins[i]!=null?(this.inside(i)?" ✓":" ✗"):""}</button>`).join("");
+    const span=c.b-c.a,step=span<=25?2:span<=50?5:10;let h=`<div class="tlline"></div>`;
+    for(let y=Math.ceil(c.a/step)*step;y<=c.b;y+=step)h+=`<div class="tltick" style="left:${this.pct(y)}%">${y}</div>`;
+    if(show)h+=`<div class="tlband" style="left:${this.pct(c.y-c.tol)}%;width:calc(${this.pct(c.y+c.tol)-this.pct(c.y-c.tol)}% + 6px)"></div>`;
+    const order=Object.keys(this.pins).map(Number).sort((x,y)=>this.pins[x]-this.pins[y]),placed=[];
+    for(const i of order){const x=this.pct(this.pins[i]);let lvl=0;while(placed.some(p=>p.l===lvl&&Math.abs(p.x-x)<9))lvl++;placed.push({x,l:lvl});
+      h+=`<div class="tlpin" style="z-index:${10-lvl};left:${x}%;--c:${TLC[i%TLC.length]}"><div class="lab">${esc(T[i]?T[i].name:"")} · ${this.pins[i]}</div><div class="stem" style="height:${8+lvl*34}px"></div><div class="dot"></div></div>`}
+    if(show){const top=placed.reduce((m,p)=>Math.max(m,p.l+1),0);
+      h+=`<div class="tlpin fasit" style="left:${this.pct(c.y)}%;--c:#ffd76a"><div class="lab">FASIT ${c.y}</div><div class="stem" style="height:${12+top*34}px"></div><div class="dot"></div></div>`}
+    const lv=placed.reduce((m,p)=>Math.max(m,p.l+1),0)+(show?1:0);$("tltrack").style.height=Math.max(110,70+lv*34+20)+"px";
+    $("tlin").innerHTML=h;
+    const ins=T.map((t,i)=>i).filter(i=>this.inside(i));
+    $("tlhint").textContent=show?(ins.length?"Innenfor: "+ins.map(i=>T[i].name).join(", "):"Ingen lag var innenfor."):("Velg lag og klikk på tidslinjen. Poeng innenfor "+(c.tol?"±"+c.tol+" år":"riktig år")+".");
+    $("tlaward").hidden=!(show&&ins.length&&!this.awarded)},
+  place(e){if(!this.cfg||this.shown()||!game.teams.length)return;const r=$("tlin").getBoundingClientRect(),c=this.cfg;
+    const f=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));this.pins[this.act]=Math.round(c.a+f*(c.b-c.a));this.draw()},
+  next(){const n=game.teams.length;for(let d=1;d<=n;d++){const j=(this.act+d)%n;if(this.pins[j]==null){this.act=j;break}}this.draw()}};
+{let down=false;const tr=$("tltrack");
+ tr.addEventListener("pointerdown",e=>{if(!tl.cfg||tl.shown())return;down=true;try{tr.setPointerCapture(e.pointerId)}catch(err){}tl.place(e)});
+ tr.addEventListener("pointermove",e=>{if(down)tl.place(e)});
+ const up=()=>{if(down){down=false;tl.next()}};tr.addEventListener("pointerup",up);tr.addEventListener("pointercancel",up)}
+$("tlteams").addEventListener("click",e=>{const b=e.target.closest("[data-tlt]");if(!b||tl.shown())return;tl.act=+b.dataset.tlt;tl.draw()});
+$("tlaward").onclick=()=>{tl.awarded=true;game.teams.forEach((t,i)=>{if(tl.inside(i)){const b=document.querySelector(`#mpts [data-ok="${i}"]`);if(b&&!b.disabled)b.click()}});tl.draw()};
 function setImg(im,src){if(src){if(im.getAttribute("src")!==src)im.src=src;im.hidden=false}else{im.hidden=true;im.removeAttribute("src");im.style.width=im.style.height=""}}
-function syncImg(){const q=cur&&cur.q,ans=!$("ma").hidden;
+function syncImg(){if(tl.cfg)tl.draw();const q=cur&&cur.q,ans=!$("ma").hidden;
   const vid=q&&ans?ytId(q.yt):null;
   if(vid){setImg($("mimg"),"");setImg($("mimg2"),"");$("mpics").hidden=true;$("mimg").closest(".card").classList.add("hasimg");
     if(cur.ytShown!==vid){sp.stop();yt.show(vid,String(q.ytstart||"").trim()?secs(q.ytstart):ytUrlStart(q.yt));cur.ytShown=vid}return}
@@ -523,6 +581,10 @@ function renderEd(){
      <div class="flds ytf"><label>YouTube-klipp ved fasit (valgfritt)<input data-f="yt" data-c="${ci}" data-q="${qi}" value="${esc(q.yt)}" placeholder="https://www.youtube.com/watch?v=…"></label>
       <label>Start i videoen<input data-f="ytstart" data-c="${ci}" data-q="${qi}" value="${esc(q.ytstart)}" placeholder="f.eks. 0:45"></label></div>
      <span class="ps lk" id="yk-${ci}-${qi}">${ytMsg(q.yt)}</span>
+     <div class="flds tlf"><label>Tidslinje: fasit-år<input data-f="year" data-c="${ci}" data-q="${qi}" value="${esc(q.year)}" placeholder="f.eks. 2011" inputmode="numeric"></label>
+      <label>Poeng innenfor ± år<input data-f="tol" data-c="${ci}" data-q="${qi}" value="${esc(q.tol)}" placeholder="0" inputmode="numeric"></label>
+      <label>Tidslinje fra år<input data-f="yfrom" data-c="${ci}" data-q="${qi}" value="${esc(q.yfrom)}" placeholder="1960" inputmode="numeric"></label>
+      <label>Tidslinje til år<input data-f="yto" data-c="${ci}" data-q="${qi}" value="${esc(q.yto)}" placeholder="2026" inputmode="numeric"></label></div>
      ${imgRow(ci,qi,q,"img","Bilde (vises med spørsmålet)")}<label style="margin-top:4px">Bildestørrelse</label><select data-f="isz" data-c="${ci}" data-q="${qi}">${[["s","Liten"],["m","Middels"],["l","Stor"]].map(([v,t])=>`<option value="${v}"${(q.isz||"m")===v?" selected":""}>${t}</option>`).join("")}</select>${imgRow(ci,qi,q,"img2","Svarbilde (vises ved «Vis svar», valgfritt)")}${imgRow(ci,qi,q,"img3","Svarbilde 2 (vises ved siden av, valgfritt)")}
    </div>`).join("")}
    <div class="ctrl" style="justify-content:flex-start;margin-bottom:0"><button data-delcat="${ci}">Fjern kategori</button></div>
