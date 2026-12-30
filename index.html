@@ -217,6 +217,12 @@ body{background:radial-gradient(90% 60% at 50% -10%,#2b3274 0,#0c1030 45%,#03050
 .tlfoot{display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;color:#c9cfe0;font-size:clamp(14px,1.2vw,20px)}
 .flds.tlf{grid-template-columns:repeat(4,1fr)}
 .card.hastl .q{font-size:clamp(24px,3vw,52px);margin:.5vh auto 1.5vh}.card.hastl .a{font-size:clamp(28px,3.4vw,60px);margin:1vh 0}.card.hastl .pts{margin-top:1vh}
+.tlin-row{display:flex;gap:10px;align-items:center;justify-content:center;margin-bottom:1vh;color:#c9cfe0;font-size:clamp(14px,1.2vw,20px)}
+.tlin-row[hidden]{display:none}
+.tlin-row label{display:flex;gap:8px;align-items:center;font-weight:700}
+.tlin-row input{color:#fff;background:#10142e;border:2px solid #ffd76a;width:6.5em;font-size:clamp(18px,1.6vw,28px);font-weight:800;text-align:center;padding:6px 8px;border-radius:10px}
+#tlerr{color:#ffd76a}
+.tltrack{cursor:default}
 </style>
 </head>
 <body>
@@ -275,8 +281,9 @@ body{background:radial-gradient(90% 60% at 50% -10%,#2b3274 0,#0c1030 45%,#03050
     <div class="q" id="mq"></div>
     <div class="tl" id="mtl" hidden>
       <div class="tlteams" id="tlteams"></div>
+      <div class="tlin-row" id="tlrow"><label>Årstall<input id="tlyear" inputmode="numeric" maxlength="4" placeholder="f.eks. 1999"></label><button class="gold" id="tlset">Sett pin</button><span id="tlerr"></span></div>
       <div class="tltrack" id="tltrack"><div class="tlin" id="tlin"></div></div>
-      <div class="tlfoot"><span id="tlhint"></span><button class="gold" id="tlaward" hidden>Gi poeng til lagene innenfor</button></div>
+      <div class="tlfoot"><span id="tlhint"></span><button class="gold" id="tlaward" hidden>Gi poeng</button></div>
     </div>
     <div class="qpics" id="mpics" hidden><img id="mimg" class="qimg" alt="Bilde til spørsmålet" hidden><img id="mimg2" class="qimg" alt="Svarbilde 2" hidden></div>
     <div class="ytbox" id="ytbox" hidden><div id="ytp"></div><div class="ytcover" id="ytcover" hidden><b>Reklame …</b><span>Klippet og svaret kommer straks</span><button id="ytPeek">Vis reklamen (for å hoppe over)</button></div></div>
@@ -478,12 +485,13 @@ const yNum=v=>{const m=String(v==null?"":v).match(/-?\d+/);return m?+m[0]:null};
 function tlCfg(q){const y=yNum(q&&q.year);if(y==null)return null;let tol=Math.abs(yNum(q.tol)||0),a=yNum(q.yfrom),b=yNum(q.yto);
   if(a==null)a=1960;if(b==null)b=2026;if(a>b)[a,b]=[b,a];a=Math.min(a,y-Math.max(2,tol));b=Math.max(b,y+Math.max(2,tol));return {y,tol,a,b}}
 const tl={cfg:null,pins:{},act:0,
-  start(q){this.cfg=tlCfg(q);this.pins={};this.act=0;$("mtl").hidden=!this.cfg;$("mtl").closest(".card").classList.toggle("hastl",!!this.cfg);if(this.cfg)this.draw()},
+  start(q){this.cfg=tlCfg(q);this.pins={};this.act=null;$("tlyear").value="";$("tlerr").textContent="";$("mtl").hidden=!this.cfg;$("mtl").closest(".card").classList.toggle("hastl",!!this.cfg);if(this.cfg)this.draw()},
   shown(){return !!this.cfg&&!$("ma").hidden&&!$("ma").classList.contains("ytwait")},
   pct(y){const c=this.cfg;return (y-c.a)/(c.b-c.a)*100},
   inside(i){const p=this.pins[i];return p!=null&&Math.abs(p-this.cfg.y)<=this.cfg.tol},
   draw(){const c=this.cfg;if(!c)return;const T=game.teams,show=this.shown();
-    $("tlteams").innerHTML=T.map((t,i)=>`<button data-tlt="${i}" style="--c:${TLC[i%TLC.length]}" class="${i===this.act&&!show?"on":""}${show&&this.pins[i]!=null?(this.inside(i)?" in":" out"):""}">${esc(t.name)}${this.pins[i]!=null?": "+this.pins[i]:""}${show&&this.pins[i]!=null?(this.inside(i)?" ✓":" ✗"):""}</button>`).join("");
+    $("tlteams").innerHTML=T.map((t,i)=>`<button data-tlt="${i}" style="--c:${TLC[i%TLC.length]}" class="${i===this.act?"on":""}${show&&this.pins[i]!=null?(this.inside(i)?" in":" out"):""}">${esc(t.name)}${show&&this.pins[i]!=null?(this.inside(i)?" ✓":" ✗"):""}</button>`).join("");
+    $("tlrow").hidden=show;
     const span=c.b-c.a,step=span<=25?2:span<=50?5:10;let h=`<div class="tlline"></div>`;
     for(let y=Math.ceil(c.a/step)*step;y<=c.b;y+=step)h+=`<div class="tltick" style="left:${this.pct(y)}%">${y}</div>`;
     if(show)h+=`<div class="tlband" style="left:${this.pct(c.y-c.tol)}%;width:calc(${this.pct(c.y+c.tol)-this.pct(c.y-c.tol)}% + 6px)"></div>`;
@@ -495,16 +503,20 @@ const tl={cfg:null,pins:{},act:0,
     const lv=placed.reduce((m,p)=>Math.max(m,p.l+1),0)+(show?1:0);$("tltrack").style.height=Math.max(110,70+lv*34+20)+"px";
     $("tlin").innerHTML=h;
     const ins=T.map((t,i)=>i).filter(i=>this.inside(i));
-    $("tlhint").textContent=show?(ins.length?"Innenfor: "+ins.map(i=>T[i].name).join(", "):"Ingen lag var innenfor."):("Velg lag og klikk på tidslinjen. Poeng innenfor "+(c.tol?"±"+c.tol+" år":"riktig år")+".");
+    const has=Object.keys(this.pins).length>0;
+    $("tlhint").textContent=show?(!has?"Ingen pin ble satt.":ins.length?"Innenfor – riktig!":"Utenfor – feil."):("Velg laget som svarer og skriv årstallet. Poeng innenfor "+(c.tol?"±"+c.tol+" år":"riktig år")+".");
     $("tlaward").hidden=!(show&&ins.length&&!this.awarded)},
   place(e){if(!this.cfg||this.shown()||!game.teams.length)return;const r=$("tlin").getBoundingClientRect(),c=this.cfg;
     const f=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));this.pins[this.act]=Math.round(c.a+f*(c.b-c.a));this.draw()},
   next(){const n=game.teams.length;for(let d=1;d<=n;d++){const j=(this.act+d)%n;if(this.pins[j]==null){this.act=j;break}}this.draw()}};
-{let down=false;const tr=$("tltrack");
- tr.addEventListener("pointerdown",e=>{if(!tl.cfg||tl.shown())return;down=true;try{tr.setPointerCapture(e.pointerId)}catch(err){}tl.place(e)});
- tr.addEventListener("pointermove",e=>{if(down)tl.place(e)});
- const up=()=>{if(down){down=false;tl.next()}};tr.addEventListener("pointerup",up);tr.addEventListener("pointercancel",up)}
-$("tlteams").addEventListener("click",e=>{const b=e.target.closest("[data-tlt]");if(!b||tl.shown())return;tl.act=+b.dataset.tlt;tl.draw()});
+$("tlteams").addEventListener("click",e=>{const b=e.target.closest("[data-tlt]");if(!b||tl.shown())return;const i=+b.dataset.tlt,old=Object.keys(tl.pins)[0];
+  if(old!=null&&+old!==i){tl.pins={[i]:tl.pins[old]}}tl.act=i;tl.draw();$("tlyear").focus()});
+function tlSet(){if(!tl.cfg||tl.shown())return;const v=String($("tlyear").value).trim();
+  if(tl.act==null){$("tlerr").textContent="Velg laget som svarer først.";return}
+  if(!/^\d{3,4}$/.test(v)){$("tlerr").textContent="Skriv et årstall, for eksempel 1999.";return}
+  const y=+v,c=tl.cfg;if(y<c.a)c.a=y-2;if(y>c.b)c.b=y+2;
+  tl.pins={[tl.act]:y};$("tlerr").textContent="";tl.draw()}
+$("tlset").onclick=tlSet;$("tlyear").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();tlSet()}});
 $("tlaward").onclick=()=>{tl.awarded=true;game.teams.forEach((t,i)=>{if(tl.inside(i)){const b=document.querySelector(`#mpts [data-ok="${i}"]`);if(b&&!b.disabled)b.click()}});tl.draw()};
 function setImg(im,src){if(src){if(im.getAttribute("src")!==src)im.src=src;im.hidden=false}else{im.hidden=true;im.removeAttribute("src");im.style.width=im.style.height=""}}
 function syncImg(){if(tl.cfg)tl.draw();const q=cur&&cur.q,ans=!$("ma").hidden;
