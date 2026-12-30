@@ -187,11 +187,16 @@ body{background:radial-gradient(90% 60% at 50% -10%,#2b3274 0,#0c1030 45%,#03050
 @media(min-width:1000px){.card.hasimg .qpics{grid-column:1;grid-row:1/span 12;align-self:center;justify-self:center;margin:0}
  .card.hasimg .qpics .qimg{grid-column:auto;grid-row:auto}}
 .ytbox{width:min(100%,1000px);aspect-ratio:16/9;margin:0 auto 2vh;border-radius:12px;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.5);background:#000}
-.ytbox[hidden]{display:none}.ytbox iframe{width:100%;height:100%;border:0;display:block}
+.ytbox{position:relative}.ytbox[hidden]{display:none}
+.ytcover{position:absolute;inset:0;z-index:2;display:grid;place-content:center;gap:10px;text-align:center;background:radial-gradient(circle at 50% 40%,#2b3274,#070b1f 75%);color:#c9cfe0;font-size:clamp(15px,1.4vw,22px)}
+.ytcover[hidden]{display:none}
+.ytcover b{font:400 clamp(30px,3.4vw,56px)/1 Anton,Impact,sans-serif;color:#f4f6fb}
+.ytcover button{justify-self:center}.ytbox iframe{width:100%;height:100%;border:0;display:block}
 @media(min-width:1000px){.card.hasimg .ytbox{grid-column:1;grid-row:1/span 12;align-self:center;justify-self:stretch;margin:0}}
 .a.ytwait{visibility:hidden}
 .ytwait{display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;color:#c9cfe0;font-size:clamp(15px,1.4vw,22px);margin:-1vh 0 2vh}
 .ytwait[hidden]{display:none}
+.bnv{color:#ffd76a}
 </style>
 </head>
 <body>
@@ -249,7 +254,7 @@ body{background:radial-gradient(90% 60% at 50% -10%,#2b3274 0,#0c1030 45%,#03050
     <div class="meta" id="mmeta"></div>
     <div class="q" id="mq"></div>
     <div class="qpics" id="mpics" hidden><img id="mimg" class="qimg" alt="Bilde til spørsmålet" hidden><img id="mimg2" class="qimg" alt="Svarbilde 2" hidden></div>
-    <div class="ytbox" id="ytbox" hidden><div id="ytp"></div></div>
+    <div class="ytbox" id="ytbox" hidden><div id="ytp"></div><div class="ytcover" id="ytcover" hidden><b>Reklame …</b><span>Klippet og svaret kommer straks</span><button id="ytPeek">Vis reklamen (for å hoppe over)</button></div></div>
     <div id="mlink"></div>
     <div class="ctrl" id="mplayrow" hidden><div class="jclock" id="jclock" aria-label="Tid igjen av sangen"><svg viewBox="0 0 120 120" aria-hidden="true">
       <circle cx="60" cy="62" r="50" fill="#f4f6fb" stroke="#c7ccd8" stroke-width="5"/>
@@ -359,7 +364,22 @@ function splash(kind,next,sub){const el=$("splash");
   const T={gift:["RAKETT","🚀🎆","Dobbel poengsum på dette spørsmålet!"],skal:["SKÅL","🥂🍾","Godt nytt år – alle hever glasset!"],kaos:["NYTTÅRS-SMELL","💥🎆",""],win:["GODT NYTT ÅR","🏆🎆",""]}[kind];
   el.className="splash on "+(kind==="kaos"?"smell":kind);$("spX").innerHTML="";$("spH").hidden=false;splashLock=false;$("spT").textContent=T[0];$("spEmo").textContent=T[1];$("spS").textContent=sub||T[2];splashNext=next}
 function endSplash(){if(!splashNext)return;const n=splashNext;splashNext=null;$("splash").className="splash";n()}
-function openQ(k){const sk=(game.skal||[]).includes(k),db=(game.dbl||[]).includes(k),ka=KAOS.find(x=>x.id===(game.kaos||{})[k]);
+let lastPick=null;
+function tilesLeft(){const L=[];data.cats.forEach((c,ci)=>c.qs.forEach((q,qi)=>{const k=ci+"-"+qi;if(q&&!game.used[k])L.push(k)}));return L}
+function isLastTile(k){const L=tilesLeft();return L.length===1&&L[0]===k&&game.teams.length>=2}
+function bonusCalc(pick){const T=game.teams,n=T.length,min=Math.min(...T.map(t=>t.score));
+  const tied=T.map((t,i)=>i).filter(i=>T[i].score===min);if(pick==null||!tied.includes(pick))pick=tied[0];
+  const others=T.map((t,i)=>i).filter(i=>i!==pick).sort((a,b)=>T[b].score-T[a].score);
+  const ref=others[Math.min(2,others.length-1)];
+  return {team:pick,tied,ref,place:Math.min(3,others.length),val:Math.max(100,T[ref].score-T[pick].score+100)}}
+function bonusSetup(){const X=$("spX"),T=game.teams;let b=bonusCalc(lastPick);lastPick=b.team;
+  const draw=()=>{b=bonusCalc(lastPick);$("bnTxt").innerHTML=`Spørsmålet er verdt <b class="bnv">${b.val} poeng</b>. Riktig gir pluss, feil gir minus.`};
+  X.innerHTML=`<p class="smd" id="bnTxt"></p><button class="gold smnext" id="smNext">Videre til spørsmålet →</button>`;
+  draw();if($("bnSel"))$("bnSel").onchange=e=>{lastPick=+e.target.value;draw()};
+  splashLock=true;$("spH").hidden=true;
+  $("smNext").onclick=e=>{e.stopPropagation();splashLock=false;endSplash()}}
+function openQ(k){if(isLastTile(k)){if(!splashSeen.has("last:"+k)){splashSeen.add("last:"+k);lastPick=null;splash("kaos",()=>showQ(k),"Siste sjanse!");bonusSetup();return}return showQ(k)}
+  const sk=(game.skal||[]).includes(k),db=(game.dbl||[]).includes(k),ka=KAOS.find(x=>x.id===(game.kaos||{})[k]);
   if((sk||db||ka)&&!splashSeen.has(k)){splashSeen.add(k);if(ka){splash("kaos",()=>showQ(k),ka.t);smellSetup(k,ka)}else splash(db?"gift":"skal",()=>showQ(k))}else showQ(k)}
 function teamOpts(){return game.teams.map((t,i)=>`<option value="${i}">${esc(t.name)}</option>`).join("")}
 function kaosHTML(ka,k){const done=smellDone[k];
@@ -382,11 +402,12 @@ function smellSetup(k,ka){const X=$("spX");
 function showSecret(){if(cur&&cur.kaos==="secret")$("mmeta").textContent=cur.cat+" · "+cur.val+" poeng (hemmelig verdi)"}
 function showQ(k){
   const [ci,qi]=k.split("-").map(Number),c=data.cats[ci],q=c.qs[qi];
-  const ka=KAOS.find(x=>x.id===(game.kaos||{})[k]);
-  const dbl=(game.dbl||[]).includes(k);let val=q.v*(dbl?2:1);
+  const bonus=isLastTile(k)?bonusCalc(lastPick):null;
+  const ka=bonus?null:KAOS.find(x=>x.id===(game.kaos||{})[k]);
+  const dbl=!bonus&&(game.dbl||[]).includes(k);let val=bonus?bonus.val:q.v*(dbl?2:1);
   if(ka&&ka.id==="secret")val=100*(1+Math.floor(Math.random()*10));
-  cur={k,val,kaos:ka?ka.id:null,cat:c.name};
-  $("mdbl").innerHTML=dbl?`<span class="dbl">Rakett: dobbel pott!</span>`:ka?kaosHTML(ka,k):"";$("mdbl").closest(".card").classList.toggle("haskaos",!!ka);
+  cur={k,val,kaos:bonus?null:ka?ka.id:null,cat:c.name,bonus};
+  $("mdbl").innerHTML=bonus?`<div class="kaos"><b>Nyttårs-smell: Siste sjanse</b><span>Verdt ${bonus.val} poeng – pluss ved riktig, minus ved feil.</span></div>`:dbl?`<span class="dbl">Rakett: dobbel pott!</span>`:ka?kaosHTML(ka,k):"";$("mdbl").closest(".card").classList.toggle("haskaos",!!(ka||bonus));
   $("mmeta").textContent=c.name+" · "+(cur.kaos==="secret"?"???":val)+" poeng";
   $("mq").textContent=q.q;
   const tid=trackId(q.link);sp.hide();$("mps").textContent="";
@@ -414,15 +435,18 @@ const yt={player:null,p:null,
     this.p=new Promise(res=>{const prev=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=()=>{if(prev)try{prev()}catch(e){}res()};
       const s=document.createElement("script");s.src="https://www.youtube.com/iframe_api";s.onerror=()=>res();document.head.appendChild(s)});return this.p},
   iv:null,
-  watch(start){clearInterval(this.iv);const t0=Date.now();
-    this.iv=setInterval(()=>{let ok=false;try{const p=this.player;ok=!!(p&&p.getPlayerState&&p.getPlayerState()===1&&p.getCurrentTime()>start+.3)}catch(e){}
+  watch(start,id){clearInterval(this.iv);const t0=Date.now();
+    this.iv=setInterval(()=>{let ok=false;try{const p=this.player,d=p&&p.getVideoData?p.getVideoData():null;
+      ok=!!(Date.now()-t0>1000&&p&&p.getPlayerState&&p.getPlayerState()===1&&(!d||!d.video_id||d.video_id===id)&&p.getCurrentTime()>start+.3)}catch(e){}
       if(ok||Date.now()-t0>45000)this.revealNow()},250)},
-  revealNow(){clearInterval(this.iv);this.iv=null;$("ma").classList.remove("ytwait");$("ytwait").hidden=true},
-  async show(id,start){$("ytbox").hidden=false;$("ma").classList.add("ytwait");$("ytwait").hidden=false;
+  waiting:false,
+  revealNow(){clearInterval(this.iv);this.iv=null;$("ma").classList.remove("ytwait");$("ytwait").hidden=true;$("ytcover").hidden=true;
+    if(this.waiting){this.waiting=false;try{this.player&&this.player.unMute&&this.player.unMute()}catch(e){}}},
+  async show(id,start){$("ytbox").hidden=false;$("ma").classList.add("ytwait");$("ytwait").hidden=false;$("ytcover").hidden=false;this.waiting=true;
     await this.load();if(!(window.YT&&YT.Player)){this.revealNow();return}
-    this.watch(start);
-    if(!this.player){this.player=new YT.Player("ytp",{videoId:id,playerVars:{start:Math.floor(start),autoplay:1,rel:0,playsinline:1},events:{onReady:e=>{try{e.target.seekTo(start,true);e.target.playVideo()}catch(err){}}}})}
-    else{try{this.player.loadVideoById({videoId:id,startSeconds:start})}catch(e){}}},
+    this.watch(start,id);
+    if(!this.player){this.player=new YT.Player("ytp",{videoId:id,playerVars:{start:Math.floor(start),autoplay:1,rel:0,playsinline:1},events:{onReady:e=>{try{if(this.waiting)e.target.mute();e.target.seekTo(start,true);e.target.playVideo()}catch(err){}}}})}
+    else{try{if(this.waiting&&this.player.mute)this.player.mute();this.player.loadVideoById({videoId:id,startSeconds:start})}catch(e){}}},
   hide(){this.revealNow();$("ytbox").hidden=true;try{this.player&&this.player.stopVideo&&this.player.stopVideo()}catch(e){}}};
 function setImg(im,src){if(src){if(im.getAttribute("src")!==src)im.src=src;im.hidden=false}else{im.hidden=true;im.removeAttribute("src");im.style.width=im.style.height=""}}
 function syncImg(){const q=cur&&cur.q,ans=!$("ma").hidden;
@@ -465,6 +489,7 @@ $("mpts").addEventListener("click",e=>{const b=e.target.closest("button");if(!b|
 $("mreveal").onclick=reveal;$("mplay").onclick=()=>{if(cur&&cur.clip)sp.play(cur.clip)};$("mtimer").onclick=()=>startT(cdLen());
 $("mnone").onclick=()=>closeQ(true);
 $("ytNow").onclick=()=>yt.revealNow();
+$("ytPeek").onclick=()=>{$("ytcover").hidden=true};
 $("mgive").onclick=()=>{if(!cur)return;cur.scored=true;showSecret();if($("ma").hidden){$("ma").hidden=false;$("mreveal").textContent="Skjul svar";syncImg();stopT();if(cur.clip)sp.playOn(cur.clip)}$("mgive").disabled=true;$("mgive").textContent="Ingen fikk det";};$("mx").onclick=()=>closeQ(false);
 $("ov").addEventListener("click",e=>{if(e.target.id==="ov")closeQ(false)});
 document.addEventListener("keydown",e=>{if(splashNext){if(splashLock)return;if([" ","Enter","Escape"].includes(e.key)){e.preventDefault();endSplash()}return}});
