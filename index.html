@@ -449,7 +449,7 @@ function showQ(k){
   $("mplayrow").hidden=!tid;
   if(tid){cur.clip={uri:"spotify:track:"+tid,start:secs(q.start),len:numSec(q.len,20),rstart:String(q.rstart||"").trim()?secs(q.rstart):null};$("mplay").textContent="▶ Spill "+cur.clip.len+" sek";jclock.reset(cur.clip.len);sp.load(cur.clip.uri)}
   $("mlink").innerHTML=!tid&&/^https?:\/\//i.test(q.link||"")?`<a class="link" href="${esc(q.link)}" target="_blank" rel="noopener">Åpne lydklipp ↗</a>`:"";
-  $("ma").textContent=q.a;$("ma").hidden=true;$("mreveal").textContent="Vis svar";cur.q=q;tl.awarded=false;tl.start(q);if(ytId(q.yt))yt.load();syncImg();
+  $("ma").textContent=q.a;$("ma").hidden=true;$("mreveal").textContent="Vis svar";cur.q=q;tl.awarded=false;tl.start(q,c.name);if(ytId(q.yt))yt.load();syncImg();
   const lo=cur.kaos==="double"?"Riktig ×2":cur.kaos==="secret"?"Riktig +???":"Riktig +"+val;
   const lb=cur.kaos==="double"?"Feil ÷2":cur.kaos==="nominus"?"Feil (0)":cur.kaos==="secret"?"Feil −???":"Feil −"+val;
   $("mpts").innerHTML=game.teams.map((t,i)=>`<div class="pt"><b>${esc(t.name)}</b><div class="row"><button class="ok" data-ok="${i}">${lo}</button><button data-bad="${i}">${lb}</button></div></div>`).join("");
@@ -486,33 +486,35 @@ const yt={player:null,p:null,
 const TL_FROM=1990,TL_TO=2026;
 const TLC=["#5fd3ff","#ff7ab8","#9cf07a","#c79bff","#ffa24d","#5ff0d0","#ff6b6b","#e6e6e6"];
 const yNum=v=>{const m=String(v==null?"":v).match(/-?\d+/);return m?+m[0]:null};
-function tlCfg(q){const y=yNum(q&&q.year);if(y==null)return null;const tv=yNum(q.tol),dflt={100:5,200:4,300:3,400:2,500:1}[+q.v];let tol=Math.abs(tv!=null?tv:(dflt!=null?dflt:0)),a=TL_FROM,b=TL_TO;a=Math.min(a,y-tol);b=Math.max(b,y+tol);return {y,tol,a,b}}
+const isYearCat=n=>/hvilket\s*år/i.test(String(n||""));
+function qYear(q){if(!q)return null;const y=yNum(q.year);if(y!=null&&y>=1000&&y<=2999)return y;const m=String(q.a||"").match(/\b(19|20)\d{2}\b/);return m?+m[0]:null}
+function tlCfg(q,cat){const y=qYear(q);if(y==null&&!isYearCat(cat))return null;const tv=yNum(q.tol),dflt={100:5,200:4,300:3,400:2,500:1}[+q.v];let tol=Math.abs(tv!=null?tv:(dflt!=null?dflt:0)),a=TL_FROM,b=TL_TO;if(y!=null){a=Math.min(a,y-tol);b=Math.max(b,y+tol)}return {y,tol,a,b}}
 const tl={cfg:null,pins:{},act:0,
-  start(q){this.cfg=tlCfg(q);this.pins={};this.act=null;$("tlyear").value="";$("tlerr").textContent="";$("mtl").hidden=!this.cfg;$("mtl").closest(".card").classList.toggle("hastl",!!this.cfg);if(this.cfg)this.draw()},
+  start(q,cat){this.cfg=tlCfg(q,cat);this.pins={};this.act=null;$("tlyear").value="";$("tlerr").textContent="";$("mtl").hidden=!this.cfg;$("mtl").closest(".card").classList.toggle("hastl",!!this.cfg);if(this.cfg)this.draw()},
   shown(){return !!this.cfg&&!$("ma").hidden&&!$("ma").classList.contains("ytwait")},
   pct(y){const c=this.cfg;return (y-c.a)/(c.b-c.a)*100},
-  inside(i){const p=this.pins[i];return p!=null&&Math.abs(p-this.cfg.y)<=this.cfg.tol},
+  inside(i){const p=this.pins[i];return p!=null&&this.cfg.y!=null&&Math.abs(p-this.cfg.y)<=this.cfg.tol},
   draw(){const c=this.cfg;if(!c)return;const T=game.teams,show=this.shown();
     $("tlteams").innerHTML=T.map((t,i)=>`<button data-tlt="${i}" style="--c:${TLC[i%TLC.length]}" class="${i===this.act?"on":""}${show&&this.pins[i]!=null?(this.inside(i)?" in":" out"):""}">${esc(t.name)}${show&&this.pins[i]!=null?(this.inside(i)?" ✓":" ✗"):""}</button>`).join("");
     $("tlrow").hidden=show;
-    const hist=[];data.cats.forEach((cc,ci)=>cc.qs.forEach((qq,qi)=>{const kk=ci+"-"+qi,yy=yNum(qq&&qq.year);if(qq&&yy!=null&&game.used[kk]&&!(cur&&cur.k===kk))hist.push({y:yy,t:(t=>t.startsWith(String(yy))?t:yy+" · "+t)(String(qq.a||"").trim()).replace(/ · $/,"")})}));
+    const hist=[];data.cats.forEach((cc,ci)=>cc.qs.forEach((qq,qi)=>{const kk=ci+"-"+qi,yy=qYear(qq);if(qq&&yy!=null&&game.used[kk]&&!(cur&&cur.k===kk))hist.push({y:yy,t:(t=>t.startsWith(String(yy))?t:yy+" · "+t)(String(qq.a||"").trim()).replace(/ · $/,"")})}));
     hist.sort((x,z)=>x.y-z.y);const hp=[];let hh="";
     for(const it of hist){const x=Math.min(100,Math.max(0,(it.y-c.a)/(c.b-c.a)*100));let lvl=0;while(hp.some(p=>p.l===lvl&&Math.abs(p.x-x)<16))lvl++;hp.push({x,l:lvl});it.x=x;it.l=lvl}
     const hl=hp.reduce((m,p)=>Math.max(m,p.l+1),0),hb=hl?hl*30+30:0;$("tlin").style.setProperty("--hb",hb+"px");
     for(const it of hist)hh+=`<div class="tlhist" style="left:${it.x}%;top:calc(100% - ${hb+8}px)"><div class="stem" style="height:${10+it.l*30}px"></div><div class="lab">${esc(it.t)}</div></div>`;
     const span=c.b-c.a,step=span<=25?2:span<=50?5:10;let h=`<div class="tlline"></div>`+hh;
     for(let y=Math.ceil(c.a/step)*step;y<=c.b;y+=step)h+=`<div class="tltick" style="left:${this.pct(y)}%">${y}</div>`;
-    if(show)h+=`<div class="tlband" style="left:${this.pct(c.y-c.tol)}%;width:calc(${this.pct(c.y+c.tol)-this.pct(c.y-c.tol)}% + 6px)"></div>`;
+    if(show&&c.y!=null)h+=`<div class="tlband" style="left:${this.pct(c.y-c.tol)}%;width:calc(${this.pct(c.y+c.tol)-this.pct(c.y-c.tol)}% + 6px)"></div>`;
     const order=Object.keys(this.pins).map(Number).sort((x,y)=>this.pins[x]-this.pins[y]),placed=[];
     for(const i of order){const x=this.pct(this.pins[i]);let lvl=0;while(placed.some(p=>p.l===lvl&&Math.abs(p.x-x)<9))lvl++;placed.push({x,l:lvl});
       h+=`<div class="tlpin" style="z-index:${10-lvl};left:${x}%;--c:${TLC[i%TLC.length]}"><div class="lab">${esc(T[i]?T[i].name:"")} · ${this.pins[i]}</div><div class="stem" style="height:${8+lvl*34}px"></div><div class="dot"></div></div>`}
-    if(show){const top=placed.reduce((m,p)=>Math.max(m,p.l+1),0);
+    if(show&&c.y!=null){const top=placed.reduce((m,p)=>Math.max(m,p.l+1),0);
       h+=`<div class="tlpin fasit" style="left:${this.pct(c.y)}%;--c:#ffd76a"><div class="lab">FASIT ${c.y}</div><div class="stem" style="height:${12+top*34}px"></div><div class="dot"></div></div>`}
     const lv=placed.reduce((m,p)=>Math.max(m,p.l+1),0)+(show?1:0);$("tltrack").style.height=(Math.max(110,70+lv*34+20)+hb)+"px";
     $("tlin").innerHTML=h;
     const ins=T.map((t,i)=>i).filter(i=>this.inside(i));
     const has=Object.keys(this.pins).length>0;
-    $("tlhint").textContent=show?(!has?"Ingen pin ble satt.":ins.length?"Innenfor – riktig!":"Utenfor – feil."):("Velg laget som svarer og skriv årstallet. Poeng innenfor "+(c.tol?"±"+c.tol+" år":"riktig år")+".");
+    $("tlhint").textContent=show&&c.y==null?"Fasit-år mangler – skriv det inn i Rediger.":show?(!has?"Ingen pin ble satt.":ins.length?"Innenfor – riktig!":"Utenfor – feil."):("Velg laget som svarer og skriv årstallet. Poeng innenfor "+(c.tol?"±"+c.tol+" år":"riktig år")+".");
     $("tlaward").hidden=!(show&&ins.length&&!this.awarded)},
   place(e){if(!this.cfg||this.shown()||!game.teams.length)return;const r=$("tlin").getBoundingClientRect(),c=this.cfg;
     const f=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));this.pins[this.act]=Math.round(c.a+f*(c.b-c.a));this.draw()},
