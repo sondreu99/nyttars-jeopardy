@@ -53,7 +53,7 @@ header,main{position:relative;z-index:1}
  .card.hasimg .pts{grid-template-columns:1fr;gap:10px}
  .card.hasimg .pt{display:flex;align-items:center;gap:12px}.card.hasimg .pt b{margin:0;flex:0 1 auto;max-width:35%}.card.hasimg .pt button{white-space:nowrap;padding:0 14px}.card.hasimg .pt .row{flex:1}
 }
-.flds{display:grid;grid-template-columns:1fr 1fr;gap:6px}.flds label{display:grid;gap:2px;font-size:12px;font-weight:700;color:var(--gold)}.flds input{font-weight:400;color:var(--ink)}
+.flds{display:grid;grid-template-columns:1fr 1fr;gap:6px}.flds.ytf{grid-template-columns:2fr 1fr}.flds label{display:grid;gap:2px;font-size:12px;font-weight:700;color:var(--gold)}.flds input{font-weight:400;color:var(--ink)}
 .lk{font-size:13px;margin-top:-2px}
 .filebox{margin-top:18px;background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;max-width:900px}.filebox>div{flex:1 1 320px}.filebox b{display:block;font-size:17px}
 .imgrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -186,6 +186,9 @@ body{background:radial-gradient(90% 60% at 50% -10%,#2b3274 0,#0c1030 45%,#03050
 .qpics .qimg{margin:0}
 @media(min-width:1000px){.card.hasimg .qpics{grid-column:1;grid-row:1/span 12;align-self:center;justify-self:center;margin:0}
  .card.hasimg .qpics .qimg{grid-column:auto;grid-row:auto}}
+.ytbox{width:min(100%,1000px);aspect-ratio:16/9;margin:0 auto 2vh;border-radius:12px;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.5);background:#000}
+.ytbox[hidden]{display:none}.ytbox iframe{width:100%;height:100%;border:0;display:block}
+@media(min-width:1000px){.card.hasimg .ytbox{grid-column:1;grid-row:1/span 12;align-self:center;justify-self:stretch;margin:0}}
 </style>
 </head>
 <body>
@@ -243,6 +246,7 @@ body{background:radial-gradient(90% 60% at 50% -10%,#2b3274 0,#0c1030 45%,#03050
     <div class="meta" id="mmeta"></div>
     <div class="q" id="mq"></div>
     <div class="qpics" id="mpics" hidden><img id="mimg" class="qimg" alt="Bilde til spørsmålet" hidden><img id="mimg2" class="qimg" alt="Svarbilde 2" hidden></div>
+    <div class="ytbox" id="ytbox" hidden><div id="ytp"></div></div>
     <div id="mlink"></div>
     <div class="ctrl" id="mplayrow" hidden><div class="jclock" id="jclock" aria-label="Tid igjen av sangen"><svg viewBox="0 0 120 120" aria-hidden="true">
       <circle cx="60" cy="62" r="50" fill="#f4f6fb" stroke="#c7ccd8" stroke-width="5"/>
@@ -385,7 +389,7 @@ function showQ(k){
   $("mplayrow").hidden=!tid;
   if(tid){cur.clip={uri:"spotify:track:"+tid,start:secs(q.start),len:numSec(q.len,20),rstart:String(q.rstart||"").trim()?secs(q.rstart):null};$("mplay").textContent="▶ Spill "+cur.clip.len+" sek";jclock.reset(cur.clip.len);sp.load(cur.clip.uri)}
   $("mlink").innerHTML=!tid&&/^https?:\/\//i.test(q.link||"")?`<a class="link" href="${esc(q.link)}" target="_blank" rel="noopener">Åpne lydklipp ↗</a>`:"";
-  $("ma").textContent=q.a;$("ma").hidden=true;$("mreveal").textContent="Vis svar";cur.q=q;syncImg();
+  $("ma").textContent=q.a;$("ma").hidden=true;$("mreveal").textContent="Vis svar";cur.q=q;if(ytId(q.yt))yt.load();syncImg();
   const lo=cur.kaos==="double"?"Riktig ×2":cur.kaos==="secret"?"Riktig +???":"Riktig +"+val;
   const lb=cur.kaos==="double"?"Feil ÷2":cur.kaos==="nominus"?"Feil (0)":cur.kaos==="secret"?"Feil −???":"Feil −"+val;
   $("mpts").innerHTML=game.teams.map((t,i)=>`<div class="pt"><b>${esc(t.name)}</b><div class="row"><button class="ok" data-ok="${i}">${lo}</button><button data-bad="${i}">${lb}</button></div></div>`).join("");
@@ -393,13 +397,28 @@ function showQ(k){
   stopT();$("mt").textContent=String(numSec(q.cd,10));$("mt").classList.remove("low");
   $("mgive").disabled=false;$("mgive").textContent="Gi opp";$("ov").classList.add("on");$("mreveal").focus();
 }
-function closeQ(mark){stopT();sp.stop();if(cur&&(mark||cur.scored)){game.used[cur.k]=1}cur=null;$("ov").classList.remove("on");render()}
+function closeQ(mark){stopT();sp.stop();yt.hide();if(cur&&(mark||cur.scored)){game.used[cur.k]=1}cur=null;$("ov").classList.remove("on");render()}
 function stopT(){clearInterval(tInt);tInt=null}
 const cdLen=()=>numSec(cur&&cur.q&&cur.q.cd,10);
 function startT(n){stopT();let s=n||10;$("mt").textContent=s;$("mt").classList.remove("low");
   tInt=setInterval(()=>{s--;$("mt").textContent=s;if(s<=5)$("mt").classList.add("low");if(s<=0)stopT()},1000)}
+function ytId(l){const m=String(l||"").match(/(?:youtu\.be\/|[?&]v=|shorts\/|embed\/|live\/)([A-Za-z0-9_-]{11})/);return m?m[1]:null}
+function ytUrlStart(l){const m=String(l||"").match(/[?&](?:t|start)=(?:(\d+)h)?(?:(\d+)m)?(\d+)s?/);return m?(+(m[1]||0))*3600+(+(m[2]||0))*60+(+m[3]):0}
+function ytMsg(l){l=String(l||"").trim();if(!l)return "";return ytId(l)?"✓ YouTube-video – spilles av når fasit vises":"Fant ikke en YouTube-video i lenken."}
+const yt={player:null,p:null,
+  load(){if(window.YT&&YT.Player)return Promise.resolve();if(this.p)return this.p;
+    this.p=new Promise(res=>{const prev=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=()=>{if(prev)try{prev()}catch(e){}res()};
+      const s=document.createElement("script");s.src="https://www.youtube.com/iframe_api";s.onerror=()=>res();document.head.appendChild(s)});return this.p},
+  async show(id,start){$("ytbox").hidden=false;await this.load();if(!(window.YT&&YT.Player))return;
+    if(!this.player){this.player=new YT.Player("ytp",{videoId:id,playerVars:{start:Math.floor(start),autoplay:1,rel:0,playsinline:1},events:{onReady:e=>{try{e.target.seekTo(start,true);e.target.playVideo()}catch(err){}}}})}
+    else{try{this.player.loadVideoById({videoId:id,startSeconds:start})}catch(e){}}},
+  hide(){$("ytbox").hidden=true;try{this.player&&this.player.stopVideo&&this.player.stopVideo()}catch(e){}}};
 function setImg(im,src){if(src){if(im.getAttribute("src")!==src)im.src=src;im.hidden=false}else{im.hidden=true;im.removeAttribute("src");im.style.width=im.style.height=""}}
 function syncImg(){const q=cur&&cur.q,ans=!$("ma").hidden;
+  const vid=q&&ans?ytId(q.yt):null;
+  if(vid){setImg($("mimg"),"");setImg($("mimg2"),"");$("mpics").hidden=true;$("mimg").closest(".card").classList.add("hasimg");
+    if(cur.ytShown!==vid){sp.stop();yt.show(vid,String(q.ytstart||"").trim()?secs(q.ytstart):ytUrlStart(q.yt));cur.ytShown=vid}return}
+  if(cur&&cur.ytShown){yt.hide();cur.ytShown=null}
   let a="",b="";
   if(q){if(ans&&(imgSrc(q.img2)||imgSrc(q.img3))){a=imgSrc(q.img2)||imgSrc(q.img3);b=imgSrc(q.img2)&&imgSrc(q.img3)?imgSrc(q.img3):""}else a=imgSrc(q.img)}
   setImg($("mimg"),a);setImg($("mimg2"),b);$("mpics").hidden=!a;
@@ -464,6 +483,9 @@ function renderEd(){
       <label>Fortsett fra ved «Vis svar»<input data-f="rstart" data-c="${ci}" data-q="${qi}" value="${esc(q.rstart)}" placeholder="f.eks. 2:10"></label>
       <label>Nedtelling etterpå (sek)<input data-f="cd" data-c="${ci}" data-q="${qi}" value="${esc(q.cd)}" placeholder="10" inputmode="numeric"></label>
      </div>
+     <div class="flds ytf"><label>YouTube-klipp ved fasit (valgfritt)<input data-f="yt" data-c="${ci}" data-q="${qi}" value="${esc(q.yt)}" placeholder="https://www.youtube.com/watch?v=…"></label>
+      <label>Start i videoen<input data-f="ytstart" data-c="${ci}" data-q="${qi}" value="${esc(q.ytstart)}" placeholder="f.eks. 0:45"></label></div>
+     <span class="ps lk" id="yk-${ci}-${qi}">${ytMsg(q.yt)}</span>
      ${imgRow(ci,qi,q,"img","Bilde (vises med spørsmålet)")}<label style="margin-top:4px">Bildestørrelse</label><select data-f="isz" data-c="${ci}" data-q="${qi}">${[["s","Liten"],["m","Middels"],["l","Stor"]].map(([v,t])=>`<option value="${v}"${(q.isz||"m")===v?" selected":""}>${t}</option>`).join("")}</select>${imgRow(ci,qi,q,"img2","Svarbilde (vises ved «Vis svar», valgfritt)")}${imgRow(ci,qi,q,"img3","Svarbilde 2 (vises ved siden av, valgfritt)")}
    </div>`).join("")}
    <div class="ctrl" style="justify-content:flex-start;margin-bottom:0"><button data-delcat="${ci}">Fjern kategori</button></div>
@@ -472,7 +494,7 @@ function renderEd(){
 }
 $("edcats").addEventListener("input",e=>{const t=e.target;
   if(t.dataset.cn!=null)data.cats[+t.dataset.cn].name=t.value;
-  else if(t.dataset.f){data.cats[+t.dataset.c].qs[+t.dataset.q][t.dataset.f]=t.value;if(t.dataset.f==="link"){const m=$("lk-"+t.dataset.c+"-"+t.dataset.q);if(m)m.textContent=linkMsg(t.value)}}
+  else if(t.dataset.f){data.cats[+t.dataset.c].qs[+t.dataset.q][t.dataset.f]=t.value;if(t.dataset.f==="link"){const m=$("lk-"+t.dataset.c+"-"+t.dataset.q);if(m)m.textContent=linkMsg(t.value)}if(t.dataset.f==="yt"){const m=$("yk-"+t.dataset.c+"-"+t.dataset.q);if(m)m.textContent=ytMsg(t.value)}}
   else return;
   queueSave()});
 let saveT=null;
@@ -508,7 +530,7 @@ $("upFile").addEventListener("change",async e=>{const f=e.target.files&&e.target
   $("json").value=JSON.stringify(d);$("loadJson").click();
   m.textContent=$("jsonMsg").textContent==="Lastet inn."?"Spillet er lastet inn fra filen.":"Kunne ikke laste inn filen."});
 $("loadJson").onclick=()=>{try{const d=JSON.parse($("json").value);if(!Array.isArray(d.cats))throw 0;
-  d.cats=d.cats.map(c=>({name:String(c.name||""),qs:(c.qs||[]).map((q,i)=>({v:Number(q.v)||VALS[i]||100,q:String(q.q||""),a:String(q.a||""),link:String(q.link||""),start:String(q.start||""),len:String(q.len||""),rstart:String(q.rstart||""),img:keepImg(q.img),img2:keepImg(q.img2),img3:keepImg(q.img3),isz:["s","m","l"].includes(q.isz)?q.isz:"m",cd:String(q.cd||"")}))}));
+  d.cats=d.cats.map(c=>({name:String(c.name||""),qs:(c.qs||[]).map((q,i)=>({v:Number(q.v)||VALS[i]||100,q:String(q.q||""),a:String(q.a||""),link:String(q.link||""),start:String(q.start||""),len:String(q.len||""),rstart:String(q.rstart||""),yt:String(q.yt||""),ytstart:String(q.ytstart||""),img:keepImg(q.img),img2:keepImg(q.img2),img3:keepImg(q.img3),isz:["s","m","l"].includes(q.isz)?q.isz:"m",cd:String(q.cd||"")}))}));
   d.final=d.final?normFinal(d.final):(data.final||{...FINAL0});data=d;game.used={};game.finalDone=false;pickSpecial();save();renderEd();$("jsonMsg").textContent="Lastet inn."}catch(e){$("jsonMsg").textContent="Kunne ikke lese teksten."}};
 
 /* bildelager (IndexedDB) */
@@ -673,6 +695,7 @@ const sp={player:null,device:null,timer:null,pending:null,
     setTimeout(()=>{if(this.pending===clip){this.pending=null;this.msg("Spiller …");this.startTimer(clip)}},2500)},
   async playOn(clip){
     jclock.freeze();
+    if(cur&&cur.q&&ytId(cur.q.yt))return;
     clearTimeout(this.timer);this.pending=null;
     if(this.player)this.player.activateElement();
     if(!this.device)return;
