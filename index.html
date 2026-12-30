@@ -189,6 +189,9 @@ body{background:radial-gradient(90% 60% at 50% -10%,#2b3274 0,#0c1030 45%,#03050
 .ytbox{width:min(100%,1000px);aspect-ratio:16/9;margin:0 auto 2vh;border-radius:12px;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.5);background:#000}
 .ytbox[hidden]{display:none}.ytbox iframe{width:100%;height:100%;border:0;display:block}
 @media(min-width:1000px){.card.hasimg .ytbox{grid-column:1;grid-row:1/span 12;align-self:center;justify-self:stretch;margin:0}}
+.a.ytwait{visibility:hidden}
+.ytwait{display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;color:#c9cfe0;font-size:clamp(15px,1.4vw,22px);margin:-1vh 0 2vh}
+.ytwait[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -260,6 +263,7 @@ body{background:radial-gradient(90% 60% at 50% -10%,#2b3274 0,#0c1030 45%,#03050
       <button id="mreveal" class="gold">Vis svar</button>
     </div>
     <div class="a" id="ma" hidden></div>
+    <div class="ytwait" id="ytwait" hidden><span>Svaret vises når klippet starter …</span><button id="ytNow">Vis svaret nå</button></div>
     <div class="pts" id="mpts"></div>
     <div class="ctrl"><button id="mgive" class="red">Gi opp</button><button id="mnone">Lukk ruten</button></div>
   </div>
@@ -409,10 +413,17 @@ const yt={player:null,p:null,
   load(){if(window.YT&&YT.Player)return Promise.resolve();if(this.p)return this.p;
     this.p=new Promise(res=>{const prev=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=()=>{if(prev)try{prev()}catch(e){}res()};
       const s=document.createElement("script");s.src="https://www.youtube.com/iframe_api";s.onerror=()=>res();document.head.appendChild(s)});return this.p},
-  async show(id,start){$("ytbox").hidden=false;await this.load();if(!(window.YT&&YT.Player))return;
+  iv:null,
+  watch(start){clearInterval(this.iv);const t0=Date.now();
+    this.iv=setInterval(()=>{let ok=false;try{const p=this.player;ok=!!(p&&p.getPlayerState&&p.getPlayerState()===1&&p.getCurrentTime()>start+.3)}catch(e){}
+      if(ok||Date.now()-t0>45000)this.revealNow()},250)},
+  revealNow(){clearInterval(this.iv);this.iv=null;$("ma").classList.remove("ytwait");$("ytwait").hidden=true},
+  async show(id,start){$("ytbox").hidden=false;$("ma").classList.add("ytwait");$("ytwait").hidden=false;
+    await this.load();if(!(window.YT&&YT.Player)){this.revealNow();return}
+    this.watch(start);
     if(!this.player){this.player=new YT.Player("ytp",{videoId:id,playerVars:{start:Math.floor(start),autoplay:1,rel:0,playsinline:1},events:{onReady:e=>{try{e.target.seekTo(start,true);e.target.playVideo()}catch(err){}}}})}
     else{try{this.player.loadVideoById({videoId:id,startSeconds:start})}catch(e){}}},
-  hide(){$("ytbox").hidden=true;try{this.player&&this.player.stopVideo&&this.player.stopVideo()}catch(e){}}};
+  hide(){this.revealNow();$("ytbox").hidden=true;try{this.player&&this.player.stopVideo&&this.player.stopVideo()}catch(e){}}};
 function setImg(im,src){if(src){if(im.getAttribute("src")!==src)im.src=src;im.hidden=false}else{im.hidden=true;im.removeAttribute("src");im.style.width=im.style.height=""}}
 function syncImg(){const q=cur&&cur.q,ans=!$("ma").hidden;
   const vid=q&&ans?ytId(q.yt):null;
@@ -453,6 +464,7 @@ $("mpts").addEventListener("click",e=>{const b=e.target.closest("button");if(!b|
     b.disabled=true;b.textContent=cur.kaos==="nominus"?"Ingen minus":"Trukket";renderTeams();save()}});
 $("mreveal").onclick=reveal;$("mplay").onclick=()=>{if(cur&&cur.clip)sp.play(cur.clip)};$("mtimer").onclick=()=>startT(cdLen());
 $("mnone").onclick=()=>closeQ(true);
+$("ytNow").onclick=()=>yt.revealNow();
 $("mgive").onclick=()=>{if(!cur)return;cur.scored=true;showSecret();if($("ma").hidden){$("ma").hidden=false;$("mreveal").textContent="Skjul svar";syncImg();stopT();if(cur.clip)sp.playOn(cur.clip)}$("mgive").disabled=true;$("mgive").textContent="Ingen fikk det";};$("mx").onclick=()=>closeQ(false);
 $("ov").addEventListener("click",e=>{if(e.target.id==="ov")closeQ(false)});
 document.addEventListener("keydown",e=>{if(splashNext){if(splashLock)return;if([" ","Enter","Escape"].includes(e.key)){e.preventDefault();endSplash()}return}});
